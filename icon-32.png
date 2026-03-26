@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+  width="32" height="32" viewBox="0 0 32 32">
+<defs>
+  <radialGradient id="bg32" cx="40%" cy="36%" r="60%">
+    <stop offset="0%" stop-color="#1e2d4a"/>
+    <stop offset="50%" stop-color="#0e1828"/>
+    <stop offset="100%" stop-color="#05080f"/>
+  </radialGradient>
+  <radialGradient id="rim32" cx="50%" cy="50%" r="50%">
+    <stop offset="72%" stop-color="transparent" stop-opacity="0"/>
+    <stop offset="86%" stop-color="#6b2fd6" stop-opacity="0.6"/>
+    <stop offset="92%" stop-color="#e02aff" stop-opacity="0.75"/>
+    <stop offset="97%" stop-color="#f5c76b" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sh32" cx="30%" cy="26%" r="40%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="li32" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#6b2fd6"/>
+    <stop offset="40%" stop-color="#e02aff"/>
+    <stop offset="75%" stop-color="#00d4ff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <linearGradient id="tx32" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#c4b5fd"/>
+    <stop offset="50%" stop-color="#e02aff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <filter id="glow32" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="b"/>
+    <feComposite in="b" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <filter id="tglow32" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="b"/>
+    <feColorMatrix in="b" type="matrix"
+      values="1 0 0.5 0 0  0 0 0.8 0 0  0.5 0 1 0 0  0 0 0 2 -0.5" result="c"/>
+    <feComposite in="c" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <clipPath id="cl32"><circle cx="16.0" cy="16.0" r="14.72"/></clipPath>
+</defs>
+
+<!-- Background fill -->
+<rect width="32" height="32" fill="#05080f"/>
+
+<!-- Ball sphere -->
+<circle cx="16.0" cy="16.0" r="14.72" fill="url(#bg32)"/>
+
+<!-- Panel seams clipped to sphere -->
+<g clip-path="url(#cl32)" fill="none" stroke="url(#li32)" stroke-width="0.7" opacity="0.82" filter="url(#glow32)">
+  <path d="M 16.0 2.72 L 19.3856 5.2544 L 23.654400000000003 8.64 L 16.0 7.0207999999999995 L 8.3456 8.64 L 12.6144 5.2544 Z"/>
+  <path d="M 19.3856 5.2544 L 22.0352 3.6351999999999993 L 27.334400000000002 9.5232 L 26.7456 14.0864 L 23.654400000000003 8.64"/>
+  <path d="M 12.6144 5.2544 L 9.9648 3.6351999999999993 L 4.6655999999999995 9.5232 L 5.2544 14.0864 L 8.3456 8.64"/>
+  <path d="M 27.334400000000002 9.5232 L 28.9536 17.7664 L 26.7456 24.096000000000004 L 16.0 25.568"/>
+  <path d="M 4.6655999999999995 9.5232 L 3.0464 17.7664 L 5.2544 24.096000000000004 L 16.0 25.568"/>
+  <polygon points="16.0,9.5232 21.2992,12.025599999999999 22.0352,18.3552 19.68,24.096000000000004 9.9648,18.3552 10.700800000000001,12.025599999999999" stroke-width="0.9"/>
+</g>
+
+<!-- Rim gradient -->
+<circle cx="16.0" cy="16.0" r="14.72" fill="url(#rim32)"/>
+<!-- Sheen -->
+<circle cx="16.0" cy="16.0" r="14.72" fill="url(#sh32)"/>
+<!-- Edge ring -->
+<circle cx="16.0" cy="16.0" r="14.72" fill="none" stroke="url(#li32)" stroke-width="0.7" opacity="0.45"/>
+
+<!-- IQ wordmark (only for icons >= 96px) -->
+
+
+<!-- Highlight arc -->
+<path d="M 6.431999999999999 7.167999999999999 A 14.72 14.72 0 0 1 22.624000000000002 3.9296000000000006"
+  fill="none" stroke="white" stroke-width="0.5" opacity="0.14" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+  width="152" height="152" viewBox="0 0 152 152">
+<defs>
+  <radialGradient id="bg152" cx="40%" cy="36%" r="60%">
+    <stop offset="0%" stop-color="#1e2d4a"/>
+    <stop offset="50%" stop-color="#0e1828"/>
+    <stop offset="100%" stop-color="#05080f"/>
+  </radialGradient>
+  <radialGradient id="rim152" cx="50%" cy="50%" r="50%">
+    <stop offset="72%" stop-color="transparent" stop-opacity="0"/>
+    <stop offset="86%" stop-color="#6b2fd6" stop-opacity="0.6"/>
+    <stop offset="92%" stop-color="#e02aff" stop-opacity="0.75"/>
+    <stop offset="97%" stop-color="#f5c76b" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sh152" cx="30%" cy="26%" r="40%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="li152" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#6b2fd6"/>
+    <stop offset="40%" stop-color="#e02aff"/>
+    <stop offset="75%" stop-color="#00d4ff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <linearGradient id="tx152" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#c4b5fd"/>
+    <stop offset="50%" stop-color="#e02aff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <filter id="glow152" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="b"/>
+    <feComposite in="b" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <filter id="tglow152" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="b"/>
+    <feColorMatrix in="b" type="matrix"
+      values="1 0 0.5 0 0  0 0 0.8 0 0  0.5 0 1 0 0  0 0 0 2 -0.5" result="c"/>
+    <feComposite in="c" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <clipPath id="cl152"><circle cx="76.0" cy="76.0" r="69.92"/></clipPath>
+</defs>
+
+<!-- Background fill -->
+<rect width="152" height="152" fill="#05080f"/>
+
+<!-- Ball sphere -->
+<circle cx="76.0" cy="76.0" r="69.92" fill="url(#bg152)"/>
+
+<!-- Panel seams clipped to sphere -->
+<g clip-path="url(#cl152)" fill="none" stroke="url(#li152)" stroke-width="0.7" opacity="0.82" filter="url(#glow152)">
+  <path d="M 76.0 12.920000000000002 L 92.08160000000001 24.958399999999997 L 112.3584 41.04 L 76.0 33.3488 L 39.6416 41.04 L 59.9184 24.958399999999997 Z"/>
+  <path d="M 92.08160000000001 24.958399999999997 L 104.6672 17.267200000000003 L 129.8384 45.2352 L 127.0416 66.9104 L 112.3584 41.04"/>
+  <path d="M 59.9184 24.958399999999997 L 47.332800000000006 17.267200000000003 L 22.1616 45.2352 L 24.958399999999997 66.9104 L 39.6416 41.04"/>
+  <path d="M 129.8384 45.2352 L 137.52960000000002 84.3904 L 127.0416 114.456 L 76.0 121.44800000000001"/>
+  <path d="M 22.1616 45.2352 L 14.470399999999998 84.3904 L 24.958399999999997 114.456 L 76.0 121.44800000000001"/>
+  <polygon points="76.0,45.2352 101.1712,57.1216 104.6672,87.1872 93.48,114.456 47.332800000000006,87.1872 50.8288,57.1216" stroke-width="0.9"/>
+</g>
+
+<!-- Rim gradient -->
+<circle cx="76.0" cy="76.0" r="69.92" fill="url(#rim152)"/>
+<!-- Sheen -->
+<circle cx="76.0" cy="76.0" r="69.92" fill="url(#sh152)"/>
+<!-- Edge ring -->
+<circle cx="76.0" cy="76.0" r="69.92" fill="none" stroke="url(#li152)" stroke-width="0.7" opacity="0.45"/>
+
+<!-- IQ wordmark (only for icons >= 96px) -->
+
+  <ellipse cx="76.0" cy="69.92" rx="39.52" ry="15.200000000000001" fill="#6b2fd6" opacity="0.2"/>
+  <text x="76.0" y="82.46"
+    text-anchor="middle"
+    font-family="'Helvetica Neue','Arial Black',Arial,sans-serif"
+    font-size="17" font-weight="900" letter-spacing="-0.5"
+    fill="url(#tx152)" filter="url(#tglow152)">PitchIQ</text>
+  <text x="76.0" y="94.46"
+    text-anchor="middle"
+    font-family="'Helvetica Neue',Arial,sans-serif"
+    font-size="8" font-weight="700" letter-spacing="1"
+    fill="#c4b5fd" opacity="0.65">FOOTBALL INTELLIGENCE</text>
+
+<!-- Highlight arc -->
+<path d="M 30.552 34.048 A 69.92 69.92 0 0 1 107.464 18.665600000000005"
+  fill="none" stroke="white" stroke-width="0.5" opacity="0.14" stroke-linecap="round"/>
+</svg>

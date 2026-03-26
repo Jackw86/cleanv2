@@ -1,0 +1,364 @@
+<!--
+  PitchIQ Logo System
+  ═══════════════════════════════════════════════════════════════════
+  Three variations, one file via <symbol> + <use> pattern.
+
+  USAGE:
+    Full colour hero:   <use href="#logo-full"  width="400" height="400"/>
+    Monochrome:         <use href="#logo-mono"  width="400" height="400"/>
+    Mark only (192px):  <use href="#logo-mark"  width="192" height="192"/>
+    Mark only (64px):   <use href="#logo-mark"  width="64"  height="64"/>
+    Mark only (32px):   <use href="#logo-mark"  width="32"  height="32"/>
+
+  GSAP ANIMATION (add to app-main.js or hub.js):
+  ─────────────────────────────────────────────
+  // 1. Iridescent rim slow rotation (hue shift via CSS filter)
+  gsap.to("#logo-rim-grad stop", {
+    attr: { "stop-color": "#f5c76b" },
+    duration: 4, ease: "sine.inOut",
+    yoyo: true, repeat: -1,
+    stagger: { each: 1, from: "start" }
+  });
+
+  // 2. Outer glow pulse
+  gsap.to(".logo-glow-halo", {
+    opacity: 0.18, scale: 1.04,
+    duration: 3.2, ease: "sine.inOut",
+    yoyo: true, repeat: -1, transformOrigin: "50% 50%"
+  });
+
+  // 3. Ball idle float (hero / loading screen)
+  gsap.to("#pitchiq-ball", {
+    y: -8, duration: 2.8,
+    ease: "sine.inOut", yoyo: true, repeat: -1
+  });
+
+  // 4. Panel seam shimmer (stagger each path's opacity)
+  gsap.fromTo(".panel-seam", { opacity: 0.4 }, {
+    opacity: 0.95, duration: 2.5,
+    ease: "sine.inOut", yoyo: true, repeat: -1,
+    stagger: { each: 0.18, from: "random" }
+  });
+
+  // 5. On-click / screen-enter burst
+  function logoEntrance(el) {
+    gsap.fromTo(el,
+      { scale: 0.82, opacity: 0, filter: "brightness(2)" },
+      { scale: 1, opacity: 1, filter: "brightness(1)",
+        duration: 0.9, ease: "expo.out" }
+    );
+  }
+  ─────────────────────────────────────────────
+
+  MANIFEST ICON EXPORT (512×512):
+    1. Open pitchiq-logo.svg in Inkscape / Figma.
+    2. Set artboard to 512×512, centre the ball mark.
+    3. Optionally add a #05080f filled background rect (PWA icons need opaque bg).
+    4. Export as PNG at 512×512 → icons/icon-512.png
+    5. Also export 192×192 → icons/icon-192.png (for apple-touch-icon).
+    6. For maskable: add 20% safe-zone padding, fill background #6b2fd6.
+
+  NAVBAR INTEGRATION:
+    Replace the text "PitchIQ" heading in index.html with:
+    <a href="#" id="nav-logo" style="display:flex;align-items:center;gap:10px;">
+      <svg width="32" height="32" viewBox="0 0 400 400" id="pitchiq-nav-mark">
+        <use href="#logo-mark"/>
+      </svg>
+      <span class="font-display font-black text-xl"
+            style="background:var(--grad-iris2);-webkit-background-clip:text;
+                   -webkit-text-fill-color:transparent;">PitchIQ</span>
+    </a>
+
+═══════════════════════════════════════════════════════════════════
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<defs>
+
+  <!-- ══════════════════════════════════════════
+       SHARED GRADIENTS & FILTERS
+       ══════════════════════════════════════════ -->
+
+  <radialGradient id="ballBase" cx="42%" cy="38%" r="58%">
+    <stop offset="0%"   stop-color="#1a2540"/>
+    <stop offset="35%"  stop-color="#0d1828"/>
+    <stop offset="70%"  stop-color="#080f1c"/>
+    <stop offset="100%" stop-color="#05080f"/>
+  </radialGradient>
+
+  <radialGradient id="rimGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="72%"  stop-color="transparent" stop-opacity="0"/>
+    <stop offset="84%"  stop-color="#6b2fd6"     stop-opacity="0.55"/>
+    <stop offset="90%"  stop-color="#e02aff"     stop-opacity="0.70"/>
+    <stop offset="95%"  stop-color="#f5c76b"     stop-opacity="0.45"/>
+    <stop offset="100%" stop-color="#e02aff"     stop-opacity="0.20"/>
+  </radialGradient>
+
+  <radialGradient id="sheen" cx="32%" cy="28%" r="40%">
+    <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.13"/>
+    <stop offset="60%"  stop-color="#b0c4ff" stop-opacity="0.04"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+
+  <linearGradient id="lineIris" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%"   stop-color="#6b2fd6"/>
+    <stop offset="40%"  stop-color="#e02aff"/>
+    <stop offset="75%"  stop-color="#00d4ff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+
+  <linearGradient id="textIris" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%"   stop-color="#c4b5fd"/>
+    <stop offset="40%"  stop-color="#e02aff"/>
+    <stop offset="75%"  stop-color="#f9a8d4"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+
+  <linearGradient id="panelA" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%"   stop-color="#111d35" stop-opacity="0.9"/>
+    <stop offset="100%" stop-color="#070c18" stop-opacity="0.95"/>
+  </linearGradient>
+
+  <linearGradient id="panelB" x1="100%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%"   stop-color="#0e1a30" stop-opacity="0.85"/>
+    <stop offset="100%" stop-color="#060b16" stop-opacity="0.9"/>
+  </linearGradient>
+
+  <linearGradient id="panelC" x1="50%" y1="0%" x2="50%" y2="100%">
+    <stop offset="0%"   stop-color="#131e38" stop-opacity="0.8"/>
+    <stop offset="100%" stop-color="#08101f" stop-opacity="0.88"/>
+  </linearGradient>
+
+  <radialGradient id="centreGlow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%"   stop-color="#6b2fd6" stop-opacity="0.22"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+
+  <filter id="outerGlow" x="-18%" y="-18%" width="136%" height="136%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
+    <feColorMatrix in="blur" type="matrix"
+      values="0.4 0 0.8 0 0.1  0 0 0.6 0 0.05  0.8 0 1 0 0.2  0 0 0 1.5 -0.3" result="colored"/>
+    <feComposite in="colored" in2="SourceGraphic" operator="over"/>
+  </filter>
+
+  <filter id="panelGlow" x="-5%" y="-5%" width="110%" height="110%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="b"/>
+    <feComposite in="b" in2="SourceGraphic" operator="over"/>
+  </filter>
+
+  <filter id="textGlow" x="-20%" y="-40%" width="140%" height="180%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b"/>
+    <feColorMatrix in="b" type="matrix"
+      values="1 0 0.5 0 0  0 0 0.8 0 0  0.5 0 1 0 0  0 0 0 2 -0.5" result="c"/>
+    <feComposite in="c" in2="SourceGraphic" operator="over"/>
+  </filter>
+
+  <filter id="stitchBlur">
+    <feGaussianBlur stdDeviation="0.4"/>
+  </filter>
+
+  <clipPath id="ballClipFull">
+    <circle cx="200" cy="200" r="172"/>
+  </clipPath>
+
+  <!-- ══════════════════════════════════════════
+       SYMBOL 1: FULL COLOUR HERO LOGO
+       viewBox 0 0 400 520 (ball + logotype below)
+       ══════════════════════════════════════════ -->
+  <symbol id="logo-full" viewBox="0 0 400 520">
+
+    <!-- Atmosphere -->
+    <circle cx="200" cy="200" r="188" fill="none" stroke="#6b2fd6" stroke-width="0.8" opacity="0.18" class="logo-glow-halo"/>
+    <circle cx="200" cy="200" r="195" fill="none" stroke="#e02aff" stroke-width="0.5" opacity="0.10" class="logo-glow-halo"/>
+
+    <!-- Ball base sphere -->
+    <circle cx="200" cy="200" r="172" fill="url(#ballBase)" id="pitchiq-ball"/>
+
+    <!-- Panels clipped to sphere -->
+    <g clip-path="url(#ballClipFull)">
+      <!-- Centre hex glow -->
+      <polygon points="200,118 244,138 258,184 232,228 168,228 142,184 156,138"
+        fill="url(#centreGlow)"/>
+      <!-- Panel fills -->
+      <path d="M 200 40 L 236 55 L 244 98 L 200 110 L 156 98 L 164 55 Z" fill="url(#panelA)" opacity="0.7"/>
+      <path d="M 236 55 L 266 44 L 296 78 L 292 122 L 244 98" fill="url(#panelB)" opacity="0.65"/>
+      <path d="M 164 55 L 134 44 L 104 78 L 108 122 L 156 98" fill="url(#panelA)" opacity="0.65"/>
+      <path d="M 296 78 L 326 116 L 318 168 L 284 180" fill="url(#panelC)" opacity="0.60"/>
+      <path d="M 104 78 L 74 116 L 82 168 L 116 180" fill="url(#panelC)" opacity="0.60"/>
+      <path d="M 318 168 L 344 214 L 328 272 L 290 284 L 200 288 L 110 284 L 72 272 L 56 214 L 82 168 L 116 180" fill="url(#panelB)" opacity="0.68"/>
+      <path d="M 200 288 L 200 334" fill="none"/>
+      <path d="M 290 284 L 312 320 L 278 344" fill="url(#panelA)" opacity="0.60"/>
+      <path d="M 110 284 L 88 320 L 122 344" fill="url(#panelA)" opacity="0.60"/>
+    </g>
+
+    <!-- Seam lines — iridescent, GSAP-animatable -->
+    <g clip-path="url(#ballClipFull)" fill="none" stroke="url(#lineIris)" stroke-width="1.3"
+       opacity="0.80" filter="url(#panelGlow)">
+      <path d="M 200 40 L 236 55 L 244 98 L 200 110 L 156 98 L 164 55 Z" class="panel-seam"/>
+      <path d="M 236 55 L 266 44 L 296 78 L 292 122 L 244 98" class="panel-seam"/>
+      <path d="M 164 55 L 134 44 L 104 78 L 108 122 L 156 98" class="panel-seam"/>
+      <path d="M 296 78 L 326 116 L 318 168 L 284 180" class="panel-seam"/>
+      <path d="M 104 78 L 74 116 L 82 168 L 116 180" class="panel-seam"/>
+      <path d="M 318 168 L 344 214 L 328 272 L 290 284" class="panel-seam"/>
+      <path d="M 82 168 L 56 214 L 72 272 L 110 284" class="panel-seam"/>
+      <path d="M 290 284 L 200 288 L 110 284" class="panel-seam"/>
+      <path d="M 200 288 L 200 334" class="panel-seam"/>
+      <path d="M 290 284 L 312 320 L 278 344" class="panel-seam"/>
+      <path d="M 110 284 L 88 320 L 122 344" class="panel-seam"/>
+      <!-- Centre hex — THE BRAND ZONE -->
+      <polygon points="200,118 244,138 258,184 232,228 168,228 142,184 156,138" stroke-width="1.6" class="panel-seam"/>
+    </g>
+
+    <!-- Stitching dashes -->
+    <g clip-path="url(#ballClipFull)" fill="none" stroke="#a78bfa" stroke-width="0.7"
+       stroke-dasharray="3.5 5" opacity="0.42" filter="url(#stitchBlur)">
+      <path d="M 200 40 L 236 55 L 244 98 L 200 110 L 156 98 L 164 55 Z"/>
+      <path d="M 236 55 L 266 44 L 296 78 L 292 122 L 244 98"/>
+      <path d="M 164 55 L 134 44 L 104 78 L 108 122 L 156 98"/>
+      <polygon points="200,118 244,138 258,184 232,228 168,228 142,184 156,138"/>
+    </g>
+
+    <!-- Rivet dots -->
+    <g clip-path="url(#ballClipFull)" fill="#c4b5fd" opacity="0.52">
+      <circle cx="200" cy="110" r="2"/><circle cx="244" cy="98" r="2"/><circle cx="156" cy="98" r="2"/>
+      <circle cx="200" cy="118" r="2.2"/><circle cx="244" cy="138" r="2"/><circle cx="156" cy="138" r="2"/>
+      <circle cx="258" cy="184" r="2"/><circle cx="142" cy="184" r="2"/>
+      <circle cx="232" cy="228" r="2"/><circle cx="168" cy="228" r="2"/>
+      <circle cx="290" cy="284" r="2"/><circle cx="110" cy="284" r="2"/>
+      <circle cx="200" cy="288" r="2"/>
+    </g>
+
+    <!-- Iridescent rim -->
+    <circle cx="200" cy="200" r="172" fill="url(#rimGlow)" id="logo-rim-grad"/>
+    <!-- Specular sheen -->
+    <circle cx="200" cy="200" r="172" fill="url(#sheen)"/>
+    <!-- Edge highlight arc -->
+    <path d="M 78 112 A 172 172 0 0 1 286 46"
+      fill="none" stroke="white" stroke-width="1.1" opacity="0.16" stroke-linecap="round"/>
+
+    <!-- Brand zone glow -->
+    <ellipse cx="200" cy="180" rx="76" ry="32" fill="#6b2fd6" opacity="0.18"/>
+    <ellipse cx="200" cy="180" rx="52" ry="20" fill="#e02aff" opacity="0.10"/>
+
+    <!-- PitchIQ wordmark -->
+    <text x="200" y="194"
+      text-anchor="middle"
+      font-family="'Helvetica Neue', 'Arial Black', sans-serif"
+      font-size="40" font-weight="900" letter-spacing="-0.5"
+      fill="url(#textIris)"
+      filter="url(#textGlow)">PitchIQ</text>
+
+    <!-- Registration rule -->
+    <line x1="148" y1="203" x2="252" y2="203"
+      stroke="url(#lineIris)" stroke-width="0.9" opacity="0.65"/>
+
+    <!-- Sub-caption -->
+    <text x="200" y="216"
+      text-anchor="middle"
+      font-family="'Helvetica Neue', Arial, sans-serif"
+      font-size="9.5" font-weight="700" letter-spacing="3.2"
+      fill="#c4b5fd" opacity="0.72">FOOTBALL INTELLIGENCE</text>
+
+    <!-- Ball ring -->
+    <circle cx="200" cy="200" r="172" fill="none" stroke="url(#lineIris)" stroke-width="1.6" opacity="0.48"/>
+    <circle cx="200" cy="200" r="174" fill="none" stroke="#e02aff" stroke-width="0.5" opacity="0.22"/>
+
+    <!-- Outer halos -->
+    <circle cx="200" cy="200" r="185" fill="none" stroke="#6b2fd6" stroke-width="6" opacity="0.06" class="logo-glow-halo"/>
+
+    <!-- Wordmark lock-up below ball -->
+    <text x="200" y="430"
+      text-anchor="middle"
+      font-family="'Helvetica Neue', 'Arial Black', sans-serif"
+      font-size="52" font-weight="900" letter-spacing="-1"
+      fill="url(#textIris)">PitchIQ</text>
+    <text x="200" y="454"
+      text-anchor="middle"
+      font-family="'Helvetica Neue', Arial, sans-serif"
+      font-size="11" font-weight="600" letter-spacing="4"
+      fill="#c4b5fd" opacity="0.6">FOOTBALL INTELLIGENCE</text>
+
+  </symbol>
+
+  <!-- ══════════════════════════════════════════
+       SYMBOL 2: MARK ONLY (square, scalable)
+       viewBox 0 0 400 400
+       ══════════════════════════════════════════ -->
+  <symbol id="logo-mark" viewBox="0 0 400 400">
+    <clipPath id="ballClipMark">
+      <circle cx="200" cy="200" r="178"/>
+    </clipPath>
+
+    <circle cx="200" cy="200" r="194" fill="none" stroke="#6b2fd6" stroke-width="0.8" opacity="0.16" class="logo-glow-halo"/>
+    <circle cx="200" cy="200" r="178" fill="url(#ballBase)"/>
+
+    <g clip-path="url(#ballClipMark)">
+      <polygon points="200,112 248,134 264,184 236,232 164,232 136,184 152,134"
+        fill="url(#centreGlow)"/>
+      <path d="M 200 34 L 240 50 L 248 96 L 200 108 L 152 96 L 160 50 Z" fill="url(#panelA)" opacity="0.7"/>
+      <path d="M 240 50 L 272 38 L 306 74 L 300 120 L 248 96" fill="url(#panelB)" opacity="0.65"/>
+      <path d="M 160 50 L 128 38 L 94 74 L 100 120 L 152 96" fill="url(#panelA)" opacity="0.65"/>
+      <path d="M 306 74 L 338 114 L 330 170 L 294 184" fill="url(#panelC)" opacity="0.60"/>
+      <path d="M 94 74 L 62 114 L 70 170 L 106 184" fill="url(#panelC)" opacity="0.60"/>
+      <path d="M 330 170 L 356 218 L 340 278 L 300 290 L 200 294 L 100 290 L 60 278 L 44 218 L 70 170 L 106 184" fill="url(#panelB)" opacity="0.68"/>
+    </g>
+
+    <g clip-path="url(#ballClipMark)" fill="none" stroke="url(#lineIris)" stroke-width="1.4"
+       opacity="0.82" filter="url(#panelGlow)">
+      <path d="M 200 34 L 240 50 L 248 96 L 200 108 L 152 96 L 160 50 Z" class="panel-seam"/>
+      <path d="M 240 50 L 272 38 L 306 74 L 300 120 L 248 96" class="panel-seam"/>
+      <path d="M 160 50 L 128 38 L 94 74 L 100 120 L 152 96" class="panel-seam"/>
+      <path d="M 306 74 L 338 114 L 330 170 L 294 184" class="panel-seam"/>
+      <path d="M 94 74 L 62 114 L 70 170 L 106 184" class="panel-seam"/>
+      <path d="M 330 170 L 356 218 L 340 278 L 300 290" class="panel-seam"/>
+      <path d="M 70 170 L 44 218 L 60 278 L 100 290" class="panel-seam"/>
+      <path d="M 300 290 L 200 294 L 100 290" class="panel-seam"/>
+      <polygon points="200,112 248,134 264,184 236,232 164,232 136,184 152,134" stroke-width="1.7" class="panel-seam"/>
+    </g>
+
+    <g clip-path="url(#ballClipMark)" fill="none" stroke="#a78bfa" stroke-width="0.72"
+       stroke-dasharray="3.5 5" opacity="0.38" filter="url(#stitchBlur)">
+      <path d="M 200 34 L 240 50 L 248 96 L 200 108 L 152 96 L 160 50 Z"/>
+      <path d="M 240 50 L 272 38 L 306 74 L 300 120 L 248 96"/>
+      <path d="M 160 50 L 128 38 L 94 74 L 100 120 L 152 96"/>
+      <polygon points="200,112 248,134 264,184 236,232 164,232 136,184 152,134"/>
+    </g>
+
+    <g clip-path="url(#ballClipMark)" fill="#c4b5fd" opacity="0.50">
+      <circle cx="200" cy="108" r="2.2"/><circle cx="248" cy="96" r="2.2"/><circle cx="152" cy="96" r="2.2"/>
+      <circle cx="200" cy="112" r="2.4"/><circle cx="248" cy="134" r="2.2"/><circle cx="152" cy="134" r="2.2"/>
+      <circle cx="264" cy="184" r="2.2"/><circle cx="136" cy="184" r="2.2"/>
+      <circle cx="236" cy="232" r="2.2"/><circle cx="164" cy="232" r="2.2"/>
+      <circle cx="300" cy="290" r="2"/><circle cx="100" cy="290" r="2"/>
+    </g>
+
+    <circle cx="200" cy="200" r="178" fill="url(#rimGlow)" id="logo-rim-grad-mark"/>
+    <circle cx="200" cy="200" r="178" fill="url(#sheen)"/>
+    <path d="M 74 108 A 178 178 0 0 1 298 40"
+      fill="none" stroke="white" stroke-width="1.2" opacity="0.15" stroke-linecap="round"/>
+
+    <ellipse cx="200" cy="182" rx="80" ry="34" fill="#6b2fd6" opacity="0.18"/>
+    <text x="200" y="196"
+      text-anchor="middle"
+      font-family="'Helvetica Neue', 'Arial Black', sans-serif"
+      font-size="42" font-weight="900" letter-spacing="-0.5"
+      fill="url(#textIris)"
+      filter="url(#textGlow)">PitchIQ</text>
+    <line x1="142" y1="206" x2="258" y2="206"
+      stroke="url(#lineIris)" stroke-width="0.9" opacity="0.65"/>
+    <text x="200" y="220"
+      text-anchor="middle"
+      font-family="'Helvetica Neue', Arial, sans-serif"
+      font-size="9.5" font-weight="700" letter-spacing="3.2"
+      fill="#c4b5fd" opacity="0.70">FOOTBALL INTELLIGENCE</text>
+
+    <circle cx="200" cy="200" r="178" fill="none" stroke="url(#lineIris)" stroke-width="1.7" opacity="0.50"/>
+    <circle cx="200" cy="200" r="180" fill="none" stroke="#e02aff" stroke-width="0.5" opacity="0.22"/>
+    <circle cx="200" cy="200" r="192" fill="none" stroke="#6b2fd6" stroke-width="7" opacity="0.06" class="logo-glow-halo"/>
+  </symbol>
+
+</defs>
+
+<!-- ══ RENDER INSTANCES ══ -->
+<!-- These won't show when used as an external SVG ref — they're here for direct preview -->
+<use href="#logo-full" x="0" y="0" width="400" height="520"/>
+</svg>

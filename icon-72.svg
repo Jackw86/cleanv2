@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+  width="72" height="72" viewBox="0 0 72 72">
+<defs>
+  <radialGradient id="bg72" cx="40%" cy="36%" r="60%">
+    <stop offset="0%" stop-color="#1e2d4a"/>
+    <stop offset="50%" stop-color="#0e1828"/>
+    <stop offset="100%" stop-color="#05080f"/>
+  </radialGradient>
+  <radialGradient id="rim72" cx="50%" cy="50%" r="50%">
+    <stop offset="72%" stop-color="transparent" stop-opacity="0"/>
+    <stop offset="86%" stop-color="#6b2fd6" stop-opacity="0.6"/>
+    <stop offset="92%" stop-color="#e02aff" stop-opacity="0.75"/>
+    <stop offset="97%" stop-color="#f5c76b" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sh72" cx="30%" cy="26%" r="40%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="li72" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#6b2fd6"/>
+    <stop offset="40%" stop-color="#e02aff"/>
+    <stop offset="75%" stop-color="#00d4ff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <linearGradient id="tx72" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#c4b5fd"/>
+    <stop offset="50%" stop-color="#e02aff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <filter id="glow72" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="b"/>
+    <feComposite in="b" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <filter id="tglow72" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="b"/>
+    <feColorMatrix in="b" type="matrix"
+      values="1 0 0.5 0 0  0 0 0.8 0 0  0.5 0 1 0 0  0 0 0 2 -0.5" result="c"/>
+    <feComposite in="c" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <clipPath id="cl72"><circle cx="36.0" cy="36.0" r="33.120000000000005"/></clipPath>
+</defs>
+
+<!-- Background fill -->
+<rect width="72" height="72" fill="#05080f"/>
+
+<!-- Ball sphere -->
+<circle cx="36.0" cy="36.0" r="33.120000000000005" fill="url(#bg72)"/>
+
+<!-- Panel seams clipped to sphere -->
+<g clip-path="url(#cl72)" fill="none" stroke="url(#li72)" stroke-width="0.7" opacity="0.82" filter="url(#glow72)">
+  <path d="M 36.0 6.12 L 43.6176 11.822399999999998 L 53.22240000000001 19.439999999999998 L 36.0 15.796799999999998 L 18.777599999999996 19.439999999999998 L 28.382399999999997 11.822399999999998 Z"/>
+  <path d="M 43.6176 11.822399999999998 L 49.5792 8.179199999999998 L 61.50240000000001 21.4272 L 60.1776 31.694399999999998 L 53.22240000000001 19.439999999999998"/>
+  <path d="M 28.382399999999997 11.822399999999998 L 22.4208 8.179199999999998 L 10.497599999999995 21.4272 L 11.822399999999998 31.694399999999998 L 18.777599999999996 19.439999999999998"/>
+  <path d="M 61.50240000000001 21.4272 L 65.1456 39.9744 L 60.1776 54.21600000000001 L 36.0 57.528000000000006"/>
+  <path d="M 10.497599999999995 21.4272 L 6.854399999999995 39.9744 L 11.822399999999998 54.21600000000001 L 36.0 57.528000000000006"/>
+  <polygon points="36.0,21.4272 47.9232,27.0576 49.5792,41.2992 44.28,54.21600000000001 22.4208,41.2992 24.0768,27.0576" stroke-width="0.9"/>
+</g>
+
+<!-- Rim gradient -->
+<circle cx="36.0" cy="36.0" r="33.120000000000005" fill="url(#rim72)"/>
+<!-- Sheen -->
+<circle cx="36.0" cy="36.0" r="33.120000000000005" fill="url(#sh72)"/>
+<!-- Edge ring -->
+<circle cx="36.0" cy="36.0" r="33.120000000000005" fill="none" stroke="url(#li72)" stroke-width="0.7" opacity="0.45"/>
+
+<!-- IQ wordmark (only for icons >= 96px) -->
+
+  <text x="36.0" y="40.18"
+    text-anchor="middle"
+    font-family="'Helvetica Neue','Arial Black',Arial,sans-serif"
+    font-size="11" font-weight="900"
+    fill="url(#tx72)" filter="url(#tglow72)">IQ</text>
+
+<!-- Highlight arc -->
+<path d="M 14.471999999999998 16.127999999999997 A 33.120000000000005 33.120000000000005 0 0 1 50.904 8.841599999999996"
+  fill="none" stroke="white" stroke-width="0.5" opacity="0.14" stroke-linecap="round"/>
+</svg>

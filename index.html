@@ -1,0 +1,4040 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+<!--
+  ╔══════════════════════════════════════════════════════════════════════╗
+  ║  PitchIQ — Football Intelligence PWA                                 ║
+  ║  index.html  ·  DesignMe Luxury Build                                ║
+  ╠══════════════════════════════════════════════════════════════════════╣
+  ║  INTEGRATION NOTES FOR app-main.js / hub.js / core.js               ║
+  ║                                                                      ║
+  ║  1. GSAP showScreen hook                                             ║
+  ║     In app-main.js, wrap every showScreen() call:                   ║
+  ║       window.pitchIQTransition(id, () => { originalShowScreen(id) })║
+  ║     This fires the GSAP crossfade + stagger reveal pipeline.        ║
+  ║                                                                      ║
+  ║  2. Audio                                                            ║
+  ║     window.audioManager is exposed globally.                        ║
+  ║     Call: audioManager.play('home') | audioManager.mute()           ║
+  ║     Screens → tracks map:                                           ║
+  ║       onboarding  → RUN_FREE (Alex-Productions)                     ║
+  ║       home/hub    → EPIC_ELECTRONIC (Theatre Of Delays)             ║
+  ║       drills/quiz → TENSE_ELECTRONIC (Theatre Of Delays)            ║
+  ║       analysis    → REFLECTIVE_ELECTRONIC (Theatre Of Delays)       ║
+  ║       *           → FUTURISTIC_UNDERSCORE (Pixabay ambient)         ║
+  ║                                                                      ║
+  ║  3. CSS color variables (override in :root if needed)               ║
+  ║     --c-base      #05080f  (deepest background)                     ║
+  ║     --c-surface   #0a1325  (mid surfaces)                           ║
+  ║     --c-card      #121a2e  (cards / modals)                         ║
+  ║     --c-purple    #6b2fd6                                           ║
+  ║     --c-magenta   #e02aff                                           ║
+  ║     --c-gold      #f5c76b                                           ║
+  ║     --c-cyan      #00d4ff                                           ║
+  ║                                                                      ║
+  ║  4. Track swap                                                       ║
+  ║     Update the TRACKS object near bottom of <script> block.         ║
+  ║     Supply CDN or local paths to .mp3/.ogg files.                   ║
+  ╚══════════════════════════════════════════════════════════════════════╝
+-->
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <meta name="theme-color" content="#05080f"/>
+  <meta name="description" content="PitchIQ — Personalised football intelligence training. Drills, analysis and gamified progression."/>
+  <title>PitchIQ · Football Intelligence</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Syne','sans-serif'],
+            body: ['DM Sans','sans-serif'],
+          },
+          colors: {
+            base:    '#05080f',
+            surface: '#0a1325',
+            card:    '#121a2e',
+            purple:  '#6b2fd6',
+            magenta: '#e02aff',
+            gold:    '#f5c76b',
+            cyan:    '#00d4ff',
+          },
+          backdropBlur: { '4xl': '48px' },
+        }
+      }
+    }
+  </script>
+
+  <!-- GSAP + plugins -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <!-- Lenis smooth scroll -->
+  <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+
+  <style>
+    /* ── CSS VARIABLES ─────────────────────────────────────────────── */
+    :root {
+      --c-base:     #05080f;
+      --c-surface:  #0a1325;
+      --c-card:     #121a2e;
+      --c-purple:   #6b2fd6;
+      --c-magenta:  #e02aff;
+      --c-gold:     #f5c76b;
+      --c-cyan:     #00d4ff;
+      --c-white06:  rgba(255,255,255,0.06);
+      --c-white10:  rgba(255,255,255,0.10);
+      --c-white20:  rgba(255,255,255,0.20);
+
+      --grad-iris:  linear-gradient(135deg, #0a1325 0%, #6b2fd6 40%, #e02aff 72%, #f5c76b 100%);
+      --grad-iris2: linear-gradient(90deg,  #6b2fd6, #e02aff, #00d4ff, #f5c76b);
+      --grad-subtle:linear-gradient(135deg, rgba(107,47,214,0.18) 0%, rgba(224,42,255,0.10) 100%);
+
+      --glass-bg:   rgba(18,26,46,0.55);
+      --glass-blur: 48px;
+      --glass-border: 1px solid rgba(255,255,255,0.09);
+      --glass-shadow: 0 0 0 1px rgba(255,255,255,0.06) inset,
+                      0 8px 64px rgba(107,47,214,0.18),
+                      0 2px 16px rgba(0,0,0,0.7);
+
+      --radius-card: 1.5rem;
+      --radius-input: 1rem;
+      --transition-fast: 180ms cubic-bezier(.4,0,.2,1);
+      --transition-med:  350ms cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── BASE ─────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+
+    html, body {
+      background: var(--c-base);
+      color: #e8eaf6;
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── STARFIELD CANVAS ─────────────────────────────────────────── */
+    #starfield {
+      position: fixed; inset: 0; z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── AURORA / PITCH OVERLAY ───────────────────────────────────── */
+    #aurora {
+      position: fixed; inset: 0; z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .aurora-blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.12;
+    }
+    .aurora-blob-1 {
+      width: 80vw; height: 80vw;
+      background: radial-gradient(circle, #6b2fd6 0%, transparent 70%);
+      top: -30vw; left: -20vw;
+      animation: aurora1 28s ease-in-out infinite alternate;
+    }
+    .aurora-blob-2 {
+      width: 60vw; height: 60vw;
+      background: radial-gradient(circle, #e02aff 0%, transparent 70%);
+      bottom: -20vw; right: -10vw;
+      animation: aurora2 22s ease-in-out infinite alternate;
+    }
+    .aurora-blob-3 {
+      width: 50vw; height: 50vw;
+      background: radial-gradient(circle, #00d4ff 0%, transparent 70%);
+      top: 40%; left: 30%;
+      animation: aurora3 34s ease-in-out infinite alternate;
+    }
+    @keyframes aurora1 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(8vw,6vw) scale(1.15)} }
+    @keyframes aurora2 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(-6vw,-8vw) scale(1.2)} }
+    @keyframes aurora3 { 0%{transform:translate(0,0) scale(0.9)} 100%{transform:translate(4vw,10vw) scale(1.1)} }
+
+    /* Pitch lines */
+    #pitch-overlay {
+      position: fixed; inset: 0; z-index: 1;
+      pointer-events: none;
+      opacity: 0.035;
+      animation: pitchBreathe 8s ease-in-out infinite alternate;
+    }
+    @keyframes pitchBreathe { from{opacity:0.025} to{opacity:0.05} }
+
+    /* ── LAYOUT ───────────────────────────────────────────────────── */
+    #app {
+      position: relative; z-index: 10;
+      min-height: 100dvh;
+    }
+
+    .screen {
+      display: none;
+      min-height: 100dvh;
+      width: 100%;
+      /* Isolate paint — prevents repaints propagating to background layers */
+      contain: layout style;
+    }
+    .screen.on {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Pre-promote glass elements to compositor — prevents repaint on opacity change */
+    .glass, .hub-card, .stat-card, .position-card {
+      transform: translateZ(0);
+      backface-visibility: hidden;
+    }
+
+    /* ── GLASSMORPHISM UTILITY ────────────────────────────────────── */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+    .glass-deep {
+      background: rgba(5,8,15,0.72);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: 1px solid rgba(255,255,255,0.07);
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* ── IRIDESCENT BORDER ────────────────────────────────────────── */
+    .iris-border {
+      position: relative;
+    }
+    .iris-border::before {
+      content:'';
+      position: absolute; inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: var(--grad-iris2);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.45;
+      transition: opacity var(--transition-med);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .iris-border:hover::before,
+    .iris-border:focus-within::before { opacity: 0.85; }
+
+    /* ── IRIDESCENT TEXT ──────────────────────────────────────────── */
+    .text-iris {
+      background: var(--grad-iris);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .text-iris-2 {
+      background: var(--grad-iris2);
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 5s linear infinite;
+    }
+    @keyframes shimmer { 0%{background-position:0% 50%} 100%{background-position:300% 50%} }
+
+    /* ── ONBOARDING PROGRESS BAR ──────────────────────────────────── */
+    #onboarding-progress-bar-track {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 3px; z-index: 100;
+      background: rgba(255,255,255,0.06);
+    }
+    #onboarding-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--grad-iris2);
+      background-size: 300% 100%;
+      animation: shimmer 3s linear infinite;
+      box-shadow: 0 0 12px rgba(224,42,255,0.7);
+      transition: width 600ms cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── BUTTONS ──────────────────────────────────────────────────── */
+    .btn-primary {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 1rem 2.5rem;
+      border-radius: 9999px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.02em;
+      color: #fff;
+      background: linear-gradient(135deg, #6b2fd6, #e02aff);
+      background-size: 200% 200%;
+      border: none;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+      min-height: 56px;
+      min-width: 56px;
+    }
+    .btn-primary::after {
+      content:'';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.18) 50%, transparent 60%);
+      background-size: 200% 100%;
+      background-position: 150% 0;
+      transition: background-position 600ms ease;
+    }
+    .btn-primary:hover::after { background-position: -50% 0; }
+    .btn-primary:hover {
+      transform: scale(1.03);
+      box-shadow: 0 0 40px rgba(224,42,255,0.55), 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:focus-visible { outline: 2px solid #e02aff; outline-offset: 3px; }
+
+    .btn-ghost {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 0.4rem;
+      padding: 0.75rem 1.75rem;
+      border-radius: 9999px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      font-size: 0.9rem;
+      color: rgba(255,255,255,0.7);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      min-height: 48px;
+    }
+    .btn-ghost:hover {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border-color: rgba(255,255,255,0.2);
+    }
+
+    /* ── INPUTS ───────────────────────────────────────────────────── */
+    .luxury-input {
+      width: 100%;
+      padding: 1.1rem 1.5rem;
+      border-radius: var(--radius-input);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 400;
+      outline: none;
+      transition: border-color var(--transition-med), box-shadow var(--transition-med), background var(--transition-med);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset;
+    }
+    .luxury-input::placeholder { color: rgba(255,255,255,0.3); }
+    .luxury-input:focus {
+      border-color: rgba(224,42,255,0.5);
+      background: rgba(255,255,255,0.07);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06) inset,
+                  0 0 32px rgba(224,42,255,0.2);
+    }
+    .luxury-input:valid:not(:placeholder-shown) {
+      border-color: rgba(0,212,255,0.4);
+      box-shadow: 0 0 24px rgba(0,212,255,0.15);
+    }
+
+    /* ── DATE WHEEL ───────────────────────────────────────────────── */
+    .dob-segment {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .dob-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+      font-family: 'Syne', sans-serif;
+    }
+    .dob-wheel-wrap {
+      position: relative;
+      height: 180px;
+      width: 100%;
+      overflow: hidden;
+      border-radius: 1rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      cursor: pointer;
+    }
+    .dob-wheel-wrap::before,
+    .dob-wheel-wrap::after {
+      content:'';
+      position: absolute;
+      left: 0; right: 0;
+      height: 60px;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .dob-wheel-wrap::before {
+      top: 0;
+      background: linear-gradient(to bottom, rgba(5,8,15,0.9), transparent);
+    }
+    .dob-wheel-wrap::after {
+      bottom: 0;
+      background: linear-gradient(to top, rgba(5,8,15,0.9), transparent);
+    }
+    .dob-highlight {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      width: calc(100% - 16px);
+      height: 56px;
+      border-radius: 0.75rem;
+      background: rgba(107,47,214,0.15);
+      border: 1px solid rgba(224,42,255,0.25);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .dob-scroller {
+      overflow-y: auto;
+      height: 100%;
+      scroll-snap-type: y mandatory;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .dob-scroller::-webkit-scrollbar { display:none; }
+    .dob-item {
+      scroll-snap-align: center;
+      height: 56px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1.4rem;
+      color: rgba(255,255,255,0.35);
+      transition: color 200ms, transform 200ms;
+      position: relative; z-index: 3;
+      user-select: none;
+    }
+    .dob-item.active {
+      color: #fff;
+      transform: scale(1.08);
+    }
+    .dob-item.near {
+      color: rgba(255,255,255,0.6);
+      transform: scale(1.03);
+    }
+
+    /* ── POSITION CARDS ───────────────────────────────────────────── */
+    .position-card {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 0.75rem;
+      padding: 1.5rem 1rem;
+      border-radius: var(--radius-card);
+      background: var(--glass-bg);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid rgba(255,255,255,0.08);
+      cursor: pointer;
+      transition: transform var(--transition-med),
+                  box-shadow var(--transition-med),
+                  border-color var(--transition-med),
+                  background var(--transition-med);
+      min-height: 120px;
+    }
+    .position-card:hover {
+      transform: translateY(-4px) scale(1.03);
+      border-color: rgba(224,42,255,0.35);
+      box-shadow: 0 16px 48px rgba(107,47,214,0.3), 0 0 0 1px rgba(255,255,255,0.06) inset;
+    }
+    .position-card.selected {
+      border-color: rgba(224,42,255,0.6);
+      background: rgba(107,47,214,0.2);
+      box-shadow: 0 0 48px rgba(224,42,255,0.3), 0 0 0 1px rgba(255,255,255,0.1) inset;
+    }
+    .position-card .pos-icon {
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 400ms cubic-bezier(.34,1.56,.64,1);
+    }
+    .position-card:hover .pos-icon svg,
+    .position-card.selected .pos-icon svg { transform: translateY(-4px) rotate(-8deg) scale(1.15); }
+    .position-card .pos-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-align: center;
+      color: rgba(255,255,255,0.75);
+    }
+    .position-card.selected .pos-name { color: #fff; }
+
+    /* ── NAVBAR ───────────────────────────────────────────────────── */
+    #main-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      z-index: 200;
+      padding: 0 1rem calc(env(safe-area-inset-bottom) + 0.75rem);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-around;
+      padding: 0.75rem 1rem;
+      border-radius: 1.5rem;
+      background: rgba(5,8,15,0.8);
+      backdrop-filter: blur(48px);
+      -webkit-backdrop-filter: blur(48px);
+      border: 1px solid rgba(255,255,255,0.09);
+      box-shadow: 0 -4px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 3px;
+      padding: 0.4rem 1rem;
+      border-radius: 1rem;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      min-width: 56px; min-height: 56px;
+      justify-content: center;
+      border: none; background: none; color: rgba(255,255,255,0.4);
+    }
+    .nav-item span { display:flex; align-items:center; justify-content:center; line-height: 1; }
+    .nav-item small {
+      font-size: 0.62rem;
+      font-family: 'Syne', sans-serif;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .nav-item.active,
+    .nav-item:hover {
+      color: #fff;
+      background: rgba(107,47,214,0.2);
+    }
+    .nav-item.active { color: #e02aff; }
+
+    /* ── STAT CARDS ───────────────────────────────────────────────── */
+    .stat-card {
+      flex: 0 0 auto;
+      min-width: 130px;
+      padding: 1rem 1.25rem;
+      border-radius: 1.25rem;
+      background: var(--glass-bg);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: var(--glass-shadow);
+      transition: transform var(--transition-med), box-shadow var(--transition-med);
+      cursor: default;
+    }
+    .stat-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 40px rgba(107,47,214,0.25), 0 0 0 1px rgba(255,255,255,0.07) inset;
+    }
+    .stat-card .stat-icon {
+      display: flex; align-items: center;
+      margin-bottom: 0.4rem;
+    }
+    .stat-card .stat-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+    }
+    .stat-card .stat-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.4);
+      font-family: 'Syne', sans-serif;
+      margin-top: 0.25rem;
+    }
+
+    /* ── HUB CARDS ────────────────────────────────────────────────── */
+    .hub-card {
+      border-radius: var(--radius-card);
+      background: var(--glass-bg);
+      backdrop-filter: blur(40px);
+      -webkit-backdrop-filter: blur(40px);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: var(--glass-shadow);
+      padding: 1.75rem;
+      cursor: pointer;
+      transition: transform var(--transition-med),
+                  box-shadow var(--transition-med),
+                  border-color var(--transition-med);
+      position: relative;
+      overflow: hidden;
+    }
+    .hub-card::before {
+      content:'';
+      position: absolute;
+      inset: 0;
+      background: var(--grad-subtle);
+      opacity: 0;
+      transition: opacity var(--transition-med);
+    }
+    .hub-card:hover::before { opacity: 1; }
+    .hub-card:hover {
+      transform: translateY(-4px) scale(1.015);
+      border-color: rgba(224,42,255,0.25);
+      box-shadow: 0 24px 64px rgba(107,47,214,0.25), 0 0 0 1px rgba(255,255,255,0.08) inset;
+    }
+    .hub-card .card-icon {
+      display: flex; align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    /* ── XP BAR ───────────────────────────────────────────────────── */
+    .xp-bar-track {
+      height: 6px; border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .xp-bar-fill {
+      height: 100%; border-radius: 999px;
+      background: var(--grad-iris2);
+      background-size: 300% 100%;
+      animation: shimmer 3s linear infinite;
+      box-shadow: 0 0 8px rgba(224,42,255,0.5);
+      transition: width 800ms cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── HEARTS ───────────────────────────────────────────────────── */
+    .heart { display:inline-block; transition: transform 200ms; }
+    .heart.pulse { animation: heartPulse 300ms ease; }
+    @keyframes heartPulse {
+      0%{transform:scale(1)} 50%{transform:scale(1.4)} 100%{transform:scale(1)}
+    }
+
+    /* ── QUIZ ANSWER CARDS ────────────────────────────────────────── */
+    .answer-card {
+      padding: 1.1rem 1.5rem;
+      border-radius: 1.1rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.09);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.85);
+      transition: all var(--transition-fast);
+      min-height: 56px;
+      display: flex; align-items: center;
+    }
+    .answer-card:hover {
+      background: rgba(107,47,214,0.18);
+      border-color: rgba(107,47,214,0.5);
+      transform: translateX(4px);
+    }
+    .answer-card.correct {
+      background: rgba(245,199,107,0.15);
+      border-color: rgba(245,199,107,0.6);
+      box-shadow: 0 0 32px rgba(245,199,107,0.25);
+    }
+    .answer-card.wrong {
+      background: rgba(255,60,80,0.1);
+      border-color: rgba(255,60,80,0.4);
+    }
+
+    /* ── TOAST ────────────────────────────────────────────────────── */
+    #toast-container {
+      position: fixed; bottom: 6rem; left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex; flex-direction: column; align-items: center;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 0.75rem 1.5rem;
+      border-radius: 9999px;
+      background: rgba(18,26,46,0.9);
+      backdrop-filter: blur(32px);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      white-space: nowrap;
+    }
+
+    /* ── MODAL ────────────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(5,8,15,0.8);
+      backdrop-filter: blur(12px);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 1rem;
+    }
+    .modal-sheet {
+      width: 100%; max-width: 480px;
+      border-radius: 1.5rem 1.5rem 1rem 1rem;
+      background: var(--c-card);
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 -8px 64px rgba(0,0,0,0.6);
+      padding: 2rem;
+    }
+
+    /* ── SECTION HEADERS ──────────────────────────────────────────── */
+    .section-header {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 1rem;
+    }
+
+    /* ── LEAGUE BADGE ─────────────────────────────────────────────── */
+    .league-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 9999px;
+      background: rgba(245,199,107,0.1);
+      border: 1px solid rgba(245,199,107,0.3);
+      font-family: 'Syne', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--c-gold);
+    }
+
+    /* ── SCROLL HIDE ──────────────────────────────────────────────── */
+    .scroll-hide { -ms-overflow-style:none; scrollbar-width:none; }
+    .scroll-hide::-webkit-scrollbar { display:none; }
+
+    /* ── SCREEN CONTENT PADDING ───────────────────────────────────── */
+    .screen-body {
+      flex: 1;
+      padding: 5rem 1.25rem calc(6rem + env(safe-area-inset-bottom));
+      max-width: 560px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    /* Screens with no bottom nav get less padding */
+    #screen-loading .screen-body,
+    #screen-onboarding-name .screen-body,
+    #screen-onboarding-dob .screen-body,
+    #screen-onboarding-position .screen-body,
+    #screen-onboarding-summary .screen-body {
+      padding-bottom: 3rem;
+    }
+
+    /* ── RESPONSIVE: TABLET 768px+ ───────────────────────────────── */
+    @media (min-width: 768px) {
+      .screen-body {
+        padding-left: 2rem;
+        padding-right: 2rem;
+        max-width: 640px;
+      }
+
+      /* Larger splash ball on tablet */
+      #pitchiq-logo-splash { width: 240px !important; height: 240px !important; }
+
+      /* Hub stats — 4-col grid instead of horizontal scroll */
+      #stats-row {
+        display: grid !important;
+        grid-template-columns: repeat(4, 1fr);
+        overflow-x: visible;
+      }
+      .stat-card { min-width: unset; }
+
+      /* Hub cards — 2-col grid */
+      #screen-hub .flex.flex-col.gap-4 { display: grid; grid-template-columns: 1fr 1fr; }
+
+      /* Position grid — 5 columns */
+      #position-grid { grid-template-columns: repeat(5, 1fr) !important; }
+      #position-grid .col-span-3 { grid-column: span 5 !important; }
+
+      /* Navbar pills wider */
+      .nav-item { padding: 0.4rem 1.5rem; }
+
+      /* DOB wheels taller */
+      .dob-wheel-wrap { height: 220px; }
+
+      /* Top bar — more breathing room */
+      #screen-hub .fixed.top-0 { padding: 1.25rem 2rem 0.75rem; }
+    }
+
+    /* ── RESPONSIVE: DESKTOP 1024px+ ─────────────────────────────── */
+    @media (min-width: 1024px) {
+      .screen-body { max-width: 720px; }
+
+      /* Two-column hub layout */
+      #screen-hub .screen-body { max-width: 860px; }
+      #screen-hub .flex.flex-col.gap-4 { grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
+
+      /* Nav becomes a top sidebar on desktop */
+      #main-nav {
+        top: 0; bottom: unset; left: 0; right: 0;
+        padding: 0.75rem 2rem calc(env(safe-area-inset-top));
+      }
+      .nav-inner {
+        border-radius: 0 0 1.5rem 1.5rem;
+        justify-content: flex-start;
+        gap: 0.25rem;
+        max-width: 860px;
+        margin: 0 auto;
+      }
+      .nav-item { flex-direction: row; gap: 0.5rem; min-height: 44px; padding: 0.5rem 1.25rem; }
+      .nav-item small { font-size: 0.72rem; }
+
+      /* Hub screen-body top pad increase for top nav */
+      #screen-hub .screen-body { padding-top: 6rem; }
+
+      /* Hub top bar hidden on desktop (nav covers it) */
+      #screen-hub > div.fixed.top-0 { display: none; }
+
+      /* Splash logo bigger */
+      #pitchiq-logo-splash { width: 280px !important; height: 280px !important; }
+
+      /* Position grid — 5 even columns */
+      #position-grid { grid-template-columns: repeat(5, 1fr) !important; }
+      #position-grid .col-span-3 { grid-column: span 5 !important; }
+
+      /* Analysis screen two-col */
+      #screen-analysis .screen-body { max-width: 720px; }
+    }
+
+    /* ── RESPONSIVE: SMALL PHONES 360px and below ─────────────────── */
+    @media (max-width: 360px) {
+      .screen-body { padding-left: 1rem; padding-right: 1rem; }
+      #position-grid { grid-template-columns: repeat(3, 1fr) !important; }
+      .dob-wheel-wrap { height: 156px; }
+      .nav-item { padding: 0.4rem 0.6rem; min-width: 48px; }
+      .nav-item small { font-size: 0.55rem; }
+      #pitchiq-logo-splash { width: 160px !important; height: 160px !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* ── AUDIO TOGGLE ─────────────────────────────────────────────── */
+    #audio-toggle {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: rgba(10,19,37,0.7);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: none;
+      outline: 1px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      color: rgba(255,255,255,0.55);
+      flex-shrink: 0;
+    }
+    #audio-toggle:hover {
+      color: #fff;
+      background: rgba(107,47,214,0.5);
+      outline-color: rgba(224,42,255,0.4);
+    }
+
+    /* ── LEVEL BADGE ──────────────────────────────────────────────── */
+    .level-pill {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #6b2fd6, #e02aff);
+      font-family: 'Syne', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #fff;
+    }
+
+    /* ── GREETING FADE ────────────────────────────────────────────── */
+    #name-greeting { opacity: 0; transform: translateY(12px); }
+
+    /* ── AGE GROUP PREVIEW ────────────────────────────────────────── */
+    #age-group-preview {
+      opacity: 0;
+      transition: opacity 400ms ease;
+    }
+    #age-group-preview.visible { opacity: 1; }
+
+    /* ── SHIMMER BUTTON ANIMATION ─────────────────────────────────── */
+    @keyframes btnShine {
+      0% { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+
+    /* ── PRO PULSE ────────────────────────────────────────────────── */
+    .pro-pulse {
+      position: relative;
+    }
+    .pro-pulse::after {
+      content:'';
+      position: absolute;
+      inset: -2px;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, #6b2fd6, #e02aff, #f5c76b, #6b2fd6);
+      z-index: -1;
+      animation: rotateBorder 3s linear infinite;
+      opacity: 0.65;
+    }
+    @keyframes rotateBorder { to { transform: rotate(360deg); } }
+
+    /* ── DIVIDER ──────────────────────────────────────────────────── */
+    .iris-divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(107,47,214,0.4), rgba(224,42,255,0.4), transparent);
+      margin: 2rem 0;
+    }
+
+    /* ── ANALYSIS BARS ────────────────────────────────────────────── */
+    .analysis-bar-track {
+      height: 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+    .analysis-bar-fill {
+      height: 100%; border-radius: 999px;
+      background: var(--grad-iris2);
+      background-size: 300% 100%;
+      animation: shimmer 3s linear infinite;
+      width: 0%;
+      transition: width 1000ms cubic-bezier(.4,0,.2,1);
+    }
+
+    /* ── LOGO MARK ANIMATIONS ─────────────────────────────────────── */
+    #pitchiq-logo-splash {
+      will-change: transform, opacity;
+    }
+    #nav-ball-mark {
+      cursor: pointer;
+      transform-origin: center;
+      will-change: transform, filter;
+    }
+    #nav-logo-link:hover #nav-ball-mark {
+      filter: drop-shadow(0 0 16px rgba(224,42,255,0.7))
+              drop-shadow(0 0 32px rgba(107,47,214,0.5)) !important;
+    }
+    #name-screen-ball {
+      transform-origin: center;
+      will-change: transform;
+    }
+    /* Panel seam shimmer keyframe fallback (CSS only, GSAP overrides) */
+    @keyframes seamPulse {
+      0%, 100% { opacity: 0.45; }
+      50%       { opacity: 0.92; }
+    }
+    .logo-seam {
+      animation: seamPulse 2.4s ease-in-out infinite;
+    }
+    /* Disable CSS animation once GSAP takes over */
+    .gsap-active .logo-seam { animation: none; }
+    /* ── ICON SVG SYSTEM ──────────────────────────────────────────── */
+    .icon {
+      display: inline-block;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: filter var(--transition-fast), stroke var(--transition-fast), transform var(--transition-fast);
+    }
+    .icon-iris {
+      stroke: url(#icon-iris-grad);
+      filter: drop-shadow(0 0 6px rgba(224,42,255,0.45));
+    }
+    .icon-gold {
+      stroke: var(--c-gold);
+      filter: drop-shadow(0 0 5px rgba(245,199,107,0.45));
+    }
+    .icon-cyan {
+      stroke: var(--c-cyan);
+      filter: drop-shadow(0 0 5px rgba(0,212,255,0.35));
+    }
+    .icon-magenta {
+      stroke: var(--c-magenta);
+      filter: drop-shadow(0 0 5px rgba(224,42,255,0.45));
+    }
+    .nav-item .icon { stroke: currentColor; }
+    .nav-item.active .icon { stroke: var(--c-magenta); filter: drop-shadow(0 0 7px rgba(224,42,255,0.6)); }
+    .hub-card:hover .icon { filter: drop-shadow(0 0 8px rgba(224,42,255,0.5)); }
+    .hub-card:hover .card-chevron { opacity: 0.8 !important; transform: translateX(3px); }
+    .stat-card .icon { stroke: var(--c-cyan); opacity:0.85; }
+    .position-card .icon { transition: transform 400ms cubic-bezier(.34,1.56,.64,1); stroke: currentColor; }
+    .position-card:hover .icon,
+    .position-card.selected .icon { transform: translateY(-4px) rotate(-8deg) scale(1.15); stroke: url(#icon-iris-grad); filter: drop-shadow(0 0 8px rgba(224,42,255,0.5)); }
+    .answer-card .icon { flex-shrink: 0; }
+    .answer-card.correct .icon { stroke: var(--c-gold); }
+    .answer-card.wrong .icon { stroke: #ff4060; }
+    #audio-toggle .icon { stroke: currentColor; }
+  </style>
+</head>
+<body>
+
+<!-- ── GLOBAL ICON GRADIENT DEFS ──────────────────────────────────── -->
+<!-- ── GLOBAL SVG DEFS: icon gradients + full logo mark ─────────────── -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Icon system gradients -->
+    <linearGradient id="icon-iris-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#6b2fd6"/>
+      <stop offset="50%"  stop-color="#e02aff"/>
+      <stop offset="100%" stop-color="#f5c76b"/>
+    </linearGradient>
+    <linearGradient id="icon-iris-h" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%"   stop-color="#6b2fd6"/>
+      <stop offset="45%"  stop-color="#e02aff"/>
+      <stop offset="75%"  stop-color="#00d4ff"/>
+      <stop offset="100%" stop-color="#f5c76b"/>
+    </linearGradient>
+
+    <!-- Logo ball gradients -->
+    <radialGradient id="logo-ball-base" cx="40%" cy="36%" r="58%">
+      <stop offset="0%"   stop-color="#1e2d4a"/>
+      <stop offset="40%"  stop-color="#0e1828"/>
+      <stop offset="75%"  stop-color="#080e1c"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </radialGradient>
+    <radialGradient id="logo-rim" cx="50%" cy="50%" r="50%">
+      <stop offset="70%"  stop-color="transparent" stop-opacity="0"/>
+      <stop offset="83%"  stop-color="#6b2fd6"     stop-opacity="0.55" class="logo-rim-stop-1"/>
+      <stop offset="90%"  stop-color="#e02aff"     stop-opacity="0.72" class="logo-rim-stop-2"/>
+      <stop offset="95%"  stop-color="#f5c76b"     stop-opacity="0.48" class="logo-rim-stop-3"/>
+      <stop offset="100%" stop-color="#e02aff"     stop-opacity="0.18"/>
+    </radialGradient>
+    <radialGradient id="logo-sheen" cx="30%" cy="26%" r="40%">
+      <stop offset="0%"   stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="55%"  stop-color="#b0c4ff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="logo-centre-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"   stop-color="#6b2fd6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="logo-seam-iris" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#6b2fd6" class="logo-seam-stop-1"/>
+      <stop offset="38%"  stop-color="#e02aff" class="logo-seam-stop-2"/>
+      <stop offset="72%"  stop-color="#00d4ff" class="logo-seam-stop-3"/>
+      <stop offset="100%" stop-color="#f5c76b" class="logo-seam-stop-4"/>
+    </linearGradient>
+    <linearGradient id="logo-text-iris" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%"   stop-color="#c4b5fd"/>
+      <stop offset="40%"  stop-color="#e02aff"/>
+      <stop offset="75%"  stop-color="#f9a8d4"/>
+      <stop offset="100%" stop-color="#f5c76b"/>
+    </linearGradient>
+
+    <!-- Logo filters -->
+    <filter id="logo-panel-glow" x="-8%" y="-8%" width="116%" height="116%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="b"/>
+      <feComposite in="b" in2="SourceGraphic" operator="over"/>
+    </filter>
+    <filter id="logo-text-glow" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="b"/>
+      <feColorMatrix in="b" type="matrix"
+        values="1 0 0.5 0 0  0 0 0.8 0 0  0.5 0 1 0 0  0 0 0 2 -0.5" result="c"/>
+      <feComposite in="c" in2="SourceGraphic" operator="over"/>
+    </filter>
+    <filter id="logo-outer-glow" x="-22%" y="-22%" width="144%" height="144%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b"/>
+      <feColorMatrix in="b" type="matrix"
+        values="0.4 0 0.8 0 0.08  0 0 0.6 0 0.02  0.8 0 1 0 0.18  0 0 0 1.4 -0.3" result="c"/>
+      <feComposite in="c" in2="SourceGraphic" operator="over"/>
+    </filter>
+    <filter id="logo-stitch-blur">
+      <feGaussianBlur stdDeviation="0.35"/>
+    </filter>
+
+    <!-- Clip paths (at specific sizes) -->
+    <clipPath id="logo-clip-200"><circle cx="200" cy="200" r="176"/></clipPath>
+    <clipPath id="logo-clip-100"><circle cx="100" cy="100" r="88"/></clipPath>
+    <clipPath id="logo-clip-32"><circle cx="32" cy="32" r="28"/></clipPath>
+
+    <!-- ══ LOGO MARK SYMBOL (400×400 viewBox, scalable) ══ -->
+    <symbol id="pitchiq-mark" viewBox="0 0 400 400">
+      <!-- Atmosphere halos -->
+      <circle cx="200" cy="200" r="196" fill="none" stroke="#6b2fd6" stroke-width="1" opacity="0.16" class="logo-halo"/>
+      <circle cx="200" cy="200" r="204" fill="none" stroke="#e02aff" stroke-width="0.5" opacity="0.08" class="logo-halo"/>
+      <!-- Deep glow shadow -->
+      <circle cx="200" cy="200" r="190" fill="#6b2fd6" opacity="0.06" filter="url(#logo-outer-glow)"/>
+
+      <!-- Ball sphere -->
+      <circle cx="200" cy="200" r="176" fill="url(#logo-ball-base)"/>
+
+      <!-- ── MITRE ULTIMAX 32-PANEL GEOMETRY ── -->
+      <!-- Panel fills clipped to sphere -->
+      <g clip-path="url(#logo-clip-200)">
+        <!-- Centre hex glow zone -->
+        <polygon points="200,112 248,134 264,186 236,232 164,232 136,186 152,134"
+          fill="url(#logo-centre-glow)" opacity="1"/>
+        <!-- Top crown pentagon -->
+        <path d="M 200 36 L 240 52 L 248 98 L 200 110 L 152 98 L 160 52 Z"
+          fill="#111d36" opacity="0.75"/>
+        <!-- Upper side wedges -->
+        <path d="M 240 52 L 272 40 L 308 76 L 302 122 L 248 98"
+          fill="#0c1628" opacity="0.70"/>
+        <path d="M 160 52 L 128 40 L 92 76 L 98 122 L 152 98"
+          fill="#0d1830" opacity="0.70"/>
+        <!-- Mid-upper panels -->
+        <path d="M 308 76 L 340 116 L 332 172 L 296 186"
+          fill="#0a1420" opacity="0.65"/>
+        <path d="M 92 76 L 60 116 L 68 172 L 104 186"
+          fill="#0a1420" opacity="0.65"/>
+        <!-- Equatorial belt -->
+        <path d="M 332 172 L 358 220 L 342 278 L 302 292 L 200 296 L 98 292 L 58 278 L 42 220 L 68 172 L 104 186"
+          fill="#0e1a2c" opacity="0.72"/>
+        <!-- Lower panels -->
+        <path d="M 302 292 L 324 330 L 288 354 L 200 358 L 112 354 L 76 330 L 98 292"
+          fill="#0b1422" opacity="0.68"/>
+        <!-- Bottom cap -->
+        <path d="M 288 354 L 260 374 L 200 380 L 140 374 L 112 354"
+          fill="#090f1c" opacity="0.62"/>
+      </g>
+
+      <!-- ── SEAM LINES — iridescent, GSAP targets ── -->
+      <g clip-path="url(#logo-clip-200)" fill="none" stroke="url(#logo-seam-iris)"
+         stroke-width="1.35" opacity="0.85" filter="url(#logo-panel-glow)">
+        <!-- Top pentagon outline -->
+        <path d="M 200 36 L 240 52 L 248 98 L 200 110 L 152 98 L 160 52 Z" class="logo-seam"/>
+        <!-- Side wedge seams -->
+        <path d="M 240 52 L 272 40 L 308 76 L 302 122 L 248 98" class="logo-seam"/>
+        <path d="M 160 52 L 128 40 L 92 76 L 98 122 L 152 98" class="logo-seam"/>
+        <!-- Mid flows -->
+        <path d="M 308 76 L 340 116 L 332 172 L 296 186" class="logo-seam"/>
+        <path d="M 92 76 L 60 116 L 68 172 L 104 186" class="logo-seam"/>
+        <!-- Equator seams -->
+        <path d="M 332 172 L 358 220 L 342 278 L 302 292" class="logo-seam"/>
+        <path d="M 68 172 L 42 220 L 58 278 L 98 292" class="logo-seam"/>
+        <path d="M 302 292 L 200 296 L 98 292" class="logo-seam"/>
+        <!-- Lower body -->
+        <path d="M 302 292 L 324 330 L 288 354" class="logo-seam"/>
+        <path d="M 98 292 L 76 330 L 112 354" class="logo-seam"/>
+        <path d="M 288 354 L 260 374 L 200 380 L 140 374 L 112 354" class="logo-seam"/>
+        <!-- Vertical spine -->
+        <line x1="200" y1="36" x2="200" y2="110" class="logo-seam"/>
+        <line x1="200" y1="296" x2="200" y2="380" class="logo-seam"/>
+        <!-- ★ Centre hex — THE BRAND ZONE ★ -->
+        <polygon points="200,112 248,134 264,186 236,232 164,232 136,186 152,134"
+          stroke-width="1.65" class="logo-seam logo-brand-hex"/>
+      </g>
+
+      <!-- Stitching dashes -->
+      <g clip-path="url(#logo-clip-200)" fill="none" stroke="#a78bfa"
+         stroke-width="0.72" stroke-dasharray="3.5 5.5" opacity="0.40"
+         filter="url(#logo-stitch-blur)">
+        <path d="M 200 36 L 240 52 L 248 98 L 200 110 L 152 98 L 160 52 Z"/>
+        <path d="M 240 52 L 272 40 L 308 76 L 302 122 L 248 98"/>
+        <path d="M 160 52 L 128 40 L 92 76 L 98 122 L 152 98"/>
+        <path d="M 308 76 L 340 116 L 332 172 L 296 186"/>
+        <path d="M 92 76 L 60 116 L 68 172 L 104 186"/>
+        <polygon points="200,112 248,134 264,186 236,232 164,232 136,186 152,134"/>
+      </g>
+
+      <!-- Panel junction rivets -->
+      <g clip-path="url(#logo-clip-200)" fill="#c4b5fd" opacity="0.50">
+        <circle cx="200" cy="110" r="2.2"/><circle cx="248" cy="98" r="2"/><circle cx="152" cy="98" r="2"/>
+        <circle cx="302" cy="122" r="2"/><circle cx="98" cy="122" r="2"/>
+        <circle cx="200" cy="112" r="2.4"/>
+        <circle cx="248" cy="134" r="2"/><circle cx="152" cy="134" r="2"/>
+        <circle cx="264" cy="186" r="2"/><circle cx="136" cy="186" r="2"/>
+        <circle cx="236" cy="232" r="2"/><circle cx="164" cy="232" r="2"/>
+        <circle cx="302" cy="292" r="2"/><circle cx="98" cy="292" r="2"/>
+        <circle cx="200" cy="296" r="2"/>
+        <circle cx="288" cy="354" r="1.8"/><circle cx="112" cy="354" r="1.8"/>
+      </g>
+
+      <!-- Iridescent rim -->
+      <circle cx="200" cy="200" r="176" fill="url(#logo-rim)" class="logo-rim-overlay"/>
+      <!-- Specular sheen -->
+      <circle cx="200" cy="200" r="176" fill="url(#logo-sheen)"/>
+      <!-- Highlight arc top-left -->
+      <path d="M 74 112 A 176 176 0 0 1 294 42"
+        fill="none" stroke="white" stroke-width="1.1" opacity="0.15" stroke-linecap="round"/>
+      <path d="M 88 94 A 158 158 0 0 1 278 58"
+        fill="none" stroke="white" stroke-width="0.5" opacity="0.08" stroke-linecap="round"/>
+
+      <!-- ═══ BRAND ZONE: PitchIQ wordmark ═══ -->
+      <!-- Glow behind text -->
+      <ellipse cx="200" cy="178" rx="84" ry="36" fill="#6b2fd6" opacity="0.20"/>
+      <ellipse cx="200" cy="178" rx="58" ry="22" fill="#e02aff" opacity="0.10"/>
+
+      <!-- Wordmark -->
+      <text x="200" y="194"
+        text-anchor="middle"
+        font-family="'Helvetica Neue','Arial Black',Arial,sans-serif"
+        font-size="44" font-weight="900" letter-spacing="-0.8"
+        fill="url(#logo-text-iris)"
+        filter="url(#logo-text-glow)"
+        class="logo-wordmark">PitchIQ</text>
+
+      <!-- Rule line -->
+      <line x1="145" y1="204" x2="255" y2="204"
+        stroke="url(#logo-seam-iris)" stroke-width="0.9" opacity="0.65"/>
+
+      <!-- Sub-caption -->
+      <text x="200" y="218"
+        text-anchor="middle"
+        font-family="'Helvetica Neue',Arial,sans-serif"
+        font-size="10" font-weight="700" letter-spacing="3.5"
+        fill="#c4b5fd" opacity="0.70"
+        class="logo-caption">FOOTBALL INTELLIGENCE</text>
+
+      <!-- Ball edge ring -->
+      <circle cx="200" cy="200" r="176" fill="none"
+        stroke="url(#logo-seam-iris)" stroke-width="1.7" opacity="0.48"/>
+      <circle cx="200" cy="200" r="178" fill="none"
+        stroke="#e02aff" stroke-width="0.5" opacity="0.20"/>
+
+      <!-- Far outer atmosphere rings -->
+      <circle cx="200" cy="200" r="190" fill="none"
+        stroke="#6b2fd6" stroke-width="8" opacity="0.055" class="logo-halo"/>
+      <circle cx="200" cy="200" r="200" fill="none"
+        stroke="#e02aff" stroke-width="4" opacity="0.030" class="logo-halo"/>
+    </symbol>
+
+    <!-- ══ MINI MARK — 64px and below (simplified geometry) ══ -->
+    <symbol id="pitchiq-mini" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="30" fill="url(#logo-ball-base)"/>
+      <g fill="none" stroke="url(#logo-seam-iris)" stroke-width="1.1" opacity="0.85">
+        <path d="M 32 4 L 42 8 L 44 18 L 32 21 L 20 18 L 22 8 Z"/>
+        <path d="M 42 8 L 50 5 L 58 14 L 56 24 L 44 18"/>
+        <path d="M 22 8 L 14 5 L 6 14 L 8 24 L 20 18"/>
+        <path d="M 58 14 L 62 26 L 58 40 L 48 44 L 32 45 L 16 44 L 6 40 L 2 26 L 8 24 L 20 18"/>
+        <polygon points="32,20 42,24 46,34 40,42 24,42 18,34 22,24" stroke-width="1.3"/>
+      </g>
+      <circle cx="32" cy="32" r="30" fill="url(#logo-rim)"/>
+      <circle cx="32" cy="32" r="30" fill="url(#logo-sheen)"/>
+      <ellipse cx="32" cy="31" rx="14" ry="6" fill="#6b2fd6" opacity="0.20"/>
+      <text x="32" y="35"
+        text-anchor="middle"
+        font-family="'Helvetica Neue','Arial Black',Arial,sans-serif"
+        font-size="11" font-weight="900" letter-spacing="-0.3"
+        fill="url(#logo-text-iris)"
+        filter="url(#logo-text-glow)">IQ</text>
+      <circle cx="32" cy="32" r="30" fill="none"
+        stroke="url(#logo-seam-iris)" stroke-width="1.2" opacity="0.45"/>
+    </symbol>
+
+  </defs>
+</svg>
+
+<!-- ── BACKGROUND LAYERS ───────────────────────────────────────────── -->
+<canvas id="starfield" aria-hidden="true"></canvas>
+
+<div id="aurora" aria-hidden="true">
+  <div class="aurora-blob aurora-blob-1"></div>
+  <div class="aurora-blob aurora-blob-2"></div>
+  <div class="aurora-blob aurora-blob-3"></div>
+</div>
+
+<!-- SVG pitch overlay — accurate football pitch markings -->
+<svg id="pitch-overlay" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"
+  xmlns="http://www.w3.org/2000/svg">
+
+  <!-- Outer boundary -->
+  <rect x="40" y="25" width="720" height="450" rx="2" fill="none" stroke="white" stroke-width="2"/>
+
+  <!-- Halfway line -->
+  <line x1="400" y1="25" x2="400" y2="475" stroke="white" stroke-width="1.5"/>
+
+  <!-- Centre circle -->
+  <circle cx="400" cy="250" r="65" fill="none" stroke="white" stroke-width="1.5"/>
+  <!-- Centre spot -->
+  <circle cx="400" cy="250" r="3.5" fill="white"/>
+
+  <!-- ── LEFT PENALTY AREA (18-yard box) ── -->
+  <rect x="40" y="145" width="132" height="210" fill="none" stroke="white" stroke-width="1.5"/>
+  <!-- Left 6-yard box -->
+  <rect x="40" y="193" width="44" height="114" fill="none" stroke="white" stroke-width="1.5"/>
+  <!-- Left penalty spot -->
+  <circle cx="152" cy="250" r="3.5" fill="white"/>
+  <!-- Left penalty arc — only the portion OUTSIDE the penalty area (true D shape)
+       Arc centre = penalty spot (152,250), radius = 65px (proportional to 10yds)
+       The arc appears OUTSIDE the 18-yard box (right edge at x=172)
+       We clip using a path that draws only the arc portion outside x=172 -->
+  <path d="M 172 198 A 65 65 0 0 1 172 302" fill="none" stroke="white" stroke-width="1.5"/>
+
+  <!-- ── RIGHT PENALTY AREA (18-yard box) ── -->
+  <rect x="628" y="145" width="132" height="210" fill="none" stroke="white" stroke-width="1.5"/>
+  <!-- Right 6-yard box -->
+  <rect x="716" y="193" width="44" height="114" fill="none" stroke="white" stroke-width="1.5"/>
+  <!-- Right penalty spot -->
+  <circle cx="648" cy="250" r="3.5" fill="white"/>
+  <!-- Right penalty arc — only outside the penalty area (left edge at x=628) -->
+  <path d="M 628 198 A 65 65 0 0 0 628 302" fill="none" stroke="white" stroke-width="1.5"/>
+
+  <!-- ── GOALS ── -->
+  <!-- Left goal (behind left line) -->
+  <rect x="16" y="216" width="24" height="68" fill="none" stroke="white" stroke-width="1.5"/>
+  <!-- Right goal -->
+  <rect x="760" y="216" width="24" height="68" fill="none" stroke="white" stroke-width="1.5"/>
+
+  <!-- Corner arcs (small quarter circles) -->
+  <path d="M 40 41 A 16 16 0 0 1 56 25" fill="none" stroke="white" stroke-width="1"/>
+  <path d="M 744 25 A 16 16 0 0 1 760 41" fill="none" stroke="white" stroke-width="1"/>
+  <path d="M 40 459 A 16 16 0 0 0 56 475" fill="none" stroke="white" stroke-width="1"/>
+  <path d="M 744 475 A 16 16 0 0 0 760 459" fill="none" stroke="white" stroke-width="1"/>
+
+</svg>
+
+<!-- Onboarding progress bar -->
+<div id="onboarding-progress-bar-track" aria-hidden="true" style="display:none;">
+  <div id="onboarding-progress-bar"></div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     MAIN APP
+     ══════════════════════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ── LOADING / SPLASH ─────────────────────────────────────────── -->
+  <div id="screen-loading" class="screen on" role="main" aria-label="Loading">
+    <div class="flex flex-col items-center justify-center min-h-screen gap-8 px-6">
+      <div class="text-center" id="splash-content">
+        <!-- Full Mitre-style ball logo mark -->
+        <div id="football-icon" style="display:flex;justify-content:center;margin-bottom:1.5rem;">
+          <svg id="pitchiq-logo-splash" width="200" height="200" viewBox="0 0 400 400"
+               xmlns="http://www.w3.org/2000/svg"
+               style="filter:drop-shadow(0 0 40px rgba(107,47,214,0.5)) drop-shadow(0 0 80px rgba(224,42,255,0.25));">
+            <use href="#pitchiq-mark" width="400" height="400"/>
+          </svg>
+        </div>
+        <h1 id="splash-wordmark" class="font-display font-black leading-none"
+            style="font-size:clamp(3.2rem,10vw,7rem);letter-spacing:-0.03em;
+                   background:linear-gradient(90deg,#6b2fd6,#e02aff,#00d4ff,#f5c76b);
+                   background-size:300% 100%;
+                   -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+                   background-clip:text;
+                   animation:shimmer 4s linear infinite;">
+          PitchIQ
+        </h1>
+        <p class="text-white/40 font-body text-sm tracking-widest uppercase mt-3"
+           style="letter-spacing:0.22em;">
+          Football Intelligence
+        </p>
+      </div>
+      <div style="width:200px" class="xp-bar-track">
+        <div id="loading-bar" class="xp-bar-fill" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ONBOARDING: NAME ──────────────────────────────────────────── -->
+  <div id="screen-onboarding-name" class="screen" role="main" aria-label="Your name">
+    <div class="screen-body flex flex-col justify-center gap-10">
+
+      <div class="text-center mb-4">
+        <div style="display:flex;justify-content:center;margin-bottom:0.75rem;">
+          <svg id="name-screen-ball" width="52" height="52" viewBox="0 0 400 400"
+               xmlns="http://www.w3.org/2000/svg"
+               style="filter:drop-shadow(0 0 12px rgba(107,47,214,0.5));
+                      transition:transform 500ms cubic-bezier(.34,1.56,.64,1);
+                      cursor:default;">
+            <use href="#pitchiq-mark" width="400" height="400"/>
+          </svg>
+        </div>
+        <p class="section-header mb-3">Step 1 of 3</p>
+        <h2 class="font-display font-black leading-none text-white"
+            style="font-size:clamp(2.8rem,8vw,5.5rem);letter-spacing:-0.02em;">
+          What shall we<br/>
+          <span class="text-iris-2">call you?</span>
+        </h2>
+        <p class="text-white/40 font-body mt-4 text-base">
+          Your football journey starts here.
+        </p>
+      </div>
+
+      <div class="glass iris-border rounded-2xl p-6 flex flex-col gap-4">
+        <label for="player-name" class="section-header">Your name</label>
+        <input
+          type="text"
+          id="player-name"
+          class="luxury-input"
+          placeholder="Enter your name…"
+          autocomplete="given-name"
+          autocapitalize="words"
+          maxlength="32"
+          aria-required="true"
+        />
+        <p id="name-greeting" class="text-center text-white/70 font-body text-base"
+           aria-live="polite">
+          Hello, <span id="name-preview" class="text-iris font-display font-bold"></span>
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.5"
+               style="stroke:var(--c-gold);display:inline-block;vertical-align:middle;margin-left:4px;">
+            <path d="M9 11V6a1.5 1.5 0 013 0v5"/>
+            <path d="M12 11V5a1.5 1.5 0 013 0v6"/>
+            <path d="M15 11V7a1.5 1.5 0 013 0v5c0 3.3-2.7 6-6 6A6 6 0 016 12V9a1.5 1.5 0 013 0v2"/>
+            <path d="M6 11V9" stroke-width="1.5"/>
+          </svg>
+        </p>
+      </div>
+
+      <button id="btn-name-next" class="btn-primary w-full" disabled aria-label="Continue to date of birth">
+        Continue
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+          <polyline points="9,6 15,12 9,18"/>
+        </svg>
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ── ONBOARDING: DOB ───────────────────────────────────────────── -->
+  <div id="screen-onboarding-dob" class="screen" role="main" aria-label="Date of birth">
+    <div class="screen-body flex flex-col justify-center gap-8">
+
+      <div class="text-center">
+        <p class="section-header mb-3">Step 2 of 3</p>
+        <h2 class="font-display font-black leading-none text-white"
+            style="font-size:clamp(2.4rem,7vw,4.5rem);letter-spacing:-0.02em;">
+          When were<br/>
+          <span class="text-iris-2">you born?</span>
+        </h2>
+        <p class="text-white/40 font-body mt-3 text-sm">
+          We'll tailor drills to your age group.
+        </p>
+      </div>
+
+      <!-- Wheel picker -->
+      <div class="glass iris-border rounded-2xl p-5">
+        <div class="flex gap-3" id="dob-wheels" role="group" aria-label="Date of birth picker">
+          <!-- Day -->
+          <div class="dob-segment">
+            <span class="dob-label">Day</span>
+            <div class="dob-wheel-wrap" role="spinbutton" aria-label="Day" aria-valuemin="1" aria-valuemax="31">
+              <div class="dob-highlight"></div>
+              <div class="dob-scroller" id="dob-day-scroll">
+                <!-- populated by JS -->
+              </div>
+            </div>
+          </div>
+          <!-- Month -->
+          <div class="dob-segment">
+            <span class="dob-label">Month</span>
+            <div class="dob-wheel-wrap" role="spinbutton" aria-label="Month" aria-valuemin="1" aria-valuemax="12">
+              <div class="dob-highlight"></div>
+              <div class="dob-scroller" id="dob-month-scroll"></div>
+            </div>
+          </div>
+          <!-- Year -->
+          <div class="dob-segment" style="flex:1.4">
+            <span class="dob-label">Year</span>
+            <div class="dob-wheel-wrap" role="spinbutton" aria-label="Year">
+              <div class="dob-highlight"></div>
+              <div class="dob-scroller" id="dob-year-scroll"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Age group preview -->
+        <div id="age-group-preview" class="mt-4 text-center" aria-live="polite">
+          <span class="league-badge" id="age-group-badge" style="display:inline-flex;align-items:center;gap:5px;">
+            <svg class="icon" width="12" height="12" viewBox="0 0 24 24" stroke-width="2" style="stroke:var(--c-gold);">
+              <polygon points="12,2 20.7,7 20.7,17 12,22 3.3,17 3.3,7" stroke-width="1.7"/>
+              <path d="M13.5 8l-3 5h3.5l-3 4" stroke-width="1.5"/>
+            </svg>
+            Select your birthday
+          </span>
+        </div>
+      </div>
+
+      <!-- Also accept typed input as fallback -->
+      <div class="glass rounded-xl p-4 flex flex-col gap-2">
+        <label for="dob-typed" class="section-header">Or type directly</label>
+        <input
+          type="text"
+          id="dob-typed"
+          class="luxury-input"
+          placeholder="DD.MM.YYYY"
+          maxlength="10"
+          inputmode="numeric"
+          aria-label="Date of birth in DD.MM.YYYY format"
+        />
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btn-dob-back" class="btn-ghost flex-1">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+            <polyline points="15,6 9,12 15,18"/>
+          </svg>
+          Back
+        </button>
+        <button id="btn-dob-next" class="btn-primary flex-1" disabled>
+          Continue
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+            <polyline points="9,6 15,12 9,18"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── ONBOARDING: POSITION ──────────────────────────────────────── -->
+  <div id="screen-onboarding-position" class="screen" role="main" aria-label="Choose your position">
+    <div class="screen-body flex flex-col gap-8">
+
+      <div class="text-center mt-4">
+        <p class="section-header mb-3">Step 3 of 3</p>
+        <h2 class="font-display font-black leading-none text-white"
+            style="font-size:clamp(2.4rem,7vw,4.5rem);letter-spacing:-0.02em;">
+          Your<br/><span class="text-iris-2">position?</span>
+        </h2>
+        <p class="text-white/40 font-body mt-3 text-sm">
+          Select your primary role on the pitch.
+        </p>
+      </div>
+
+      <div id="position-grid"
+           class="grid grid-cols-3 gap-3"
+           role="radiogroup"
+           aria-label="Select your football position">
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="GK" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <polyline points="3,20 3,6 21,6 21,20" stroke-width="1.8"/>
+              <circle cx="12" cy="11" r="2.2"/>
+              <path d="M8 20c0-3 1.8-5 4-5s4 2 4 5" opacity="0.6"/>
+              <line x1="6" y1="13" x2="3" y2="10" stroke-width="1.3" opacity="0.55"/>
+              <line x1="18" y1="13" x2="21" y2="10" stroke-width="1.3" opacity="0.55"/>
+            </svg>
+          </span>
+          <span class="pos-name">GK</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="CB" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <path d="M12 2L3 6v6c0 5 4 9.3 9 10 5-.7 9-5 9-10V6L12 2z" stroke-width="1.7"/>
+              <path d="M12 6l-5 3v3.5c0 2.8 2 5.2 5 5.8 3-.6 5-3 5-5.8V9L12 6z" stroke-width="1.1" opacity="0.45"/>
+            </svg>
+          </span>
+          <span class="pos-name">CB</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="LB" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.8">
+              <line x1="20" y1="12" x2="4" y2="12"/>
+              <polyline points="11,5 4,12 11,19"/>
+            </svg>
+          </span>
+          <span class="pos-name">LB</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="RB" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.8">
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <polyline points="13,5 20,12 13,19"/>
+            </svg>
+          </span>
+          <span class="pos-name">RB</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="CDM" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" opacity="0.55"/>
+              <line x1="12" y1="3" x2="12" y2="9.5" stroke-width="1.2" opacity="0.6"/>
+              <line x1="12" y1="14.5" x2="12" y2="21" stroke-width="1.2" opacity="0.6"/>
+              <line x1="3" y1="12" x2="9.5" y2="12" stroke-width="1.2" opacity="0.6"/>
+              <line x1="14.5" y1="12" x2="21" y2="12" stroke-width="1.2" opacity="0.6"/>
+            </svg>
+          </span>
+          <span class="pos-name">CDM</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="CM" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="12" r="5.5" stroke-width="1.1" opacity="0.4"/>
+              <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" opacity="0.7"/>
+              <line x1="12" y1="3" x2="12" y2="9.5" stroke-width="1.2" opacity="0.5"/>
+              <line x1="12" y1="14.5" x2="12" y2="21" stroke-width="1.2" opacity="0.5"/>
+              <line x1="3" y1="12" x2="9.5" y2="12" stroke-width="1.2" opacity="0.5"/>
+              <line x1="14.5" y1="12" x2="21" y2="12" stroke-width="1.2" opacity="0.5"/>
+            </svg>
+          </span>
+          <span class="pos-name">CM</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="CAM" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <path d="M9 3C6.8 3 5 4.8 5 7c0 1-.4 1.8-1 2.5C3 10.7 3 12 4 13c.6.6.8 1.4.5 2.2C4 16.5 4.2 18 5.5 19S8 20 9 19.5"/>
+              <path d="M15 3c2.2 0 4 1.8 4 4 0 1 .4 1.8 1 2.5 1 1.2 1 2.5 0 3.5-.6.6-.8 1.4-.5 2.2.5 1.3.3 2.8-1 3.8S16 20 15 19.5"/>
+              <line x1="12" y1="3" x2="12" y2="20" stroke-width="1.1" opacity="0.45"/>
+              <circle cx="7.5" cy="9" r="1.1" fill="currentColor" stroke="none" opacity="0.6"/>
+              <circle cx="16.5" cy="9" r="1.1" fill="currentColor" stroke="none" opacity="0.6"/>
+              <circle cx="12" cy="21.2" r="1.5" stroke-width="1.2"/>
+            </svg>
+          </span>
+          <span class="pos-name">CAM</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="LW" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <path d="M5 12h11"/>
+              <path d="M12 7l5 5-5 5"/>
+              <line x1="3" y1="8" x2="8" y2="8" stroke-width="1.2" opacity="0.4"/>
+              <line x1="3" y1="16" x2="8" y2="16" stroke-width="1.2" opacity="0.4"/>
+              <line x1="2" y1="12" x2="5" y2="12" stroke-width="1.5" opacity="0.6"/>
+              <circle cx="20.5" cy="12" r="1.8" stroke-width="1.3"/>
+            </svg>
+          </span>
+          <span class="pos-name">LW</span>
+        </div>
+        <div class="position-card iris-border" role="radio" aria-checked="false" data-position="RW" tabindex="0">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <path d="M5 12h11"/>
+              <path d="M12 7l5 5-5 5"/>
+              <line x1="16" y1="8" x2="21" y2="8" stroke-width="1.2" opacity="0.4"/>
+              <line x1="16" y1="16" x2="21" y2="16" stroke-width="1.2" opacity="0.4"/>
+              <line x1="19" y1="12" x2="22" y2="12" stroke-width="1.5" opacity="0.6"/>
+              <circle cx="20.5" cy="12" r="1.8" stroke-width="1.3"/>
+            </svg>
+          </span>
+          <span class="pos-name">RW</span>
+        </div>
+        <div class="position-card iris-border col-span-3 flex-row gap-4" role="radio" aria-checked="false" data-position="ST" tabindex="0"
+             style="grid-column: span 3;">
+          <span class="pos-icon" aria-hidden="true">
+            <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5">
+              <path d="M12 2C12 2 8 6 8 10.5a4 4 0 008 0c0-1.5-1-3-1-3s0 2-2 2c-1.5 0-2-1.5-2-3s1-4 1-4z" stroke-width="1.6"/>
+              <path d="M12 8c0 0-1.5 2-1.5 4a2 2 0 004 0c0-1.2-.8-2.4-.8-2.4" stroke-width="1.1" opacity="0.5"/>
+            </svg>
+          </span>
+          <span class="pos-name text-base">ST — Striker</span>
+        </div>
+      </div>
+
+      <div class="flex gap-3 pb-2">
+        <button id="btn-pos-back" class="btn-ghost flex-1">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+            <polyline points="15,6 9,12 15,18"/>
+          </svg>
+          Back
+        </button>
+        <button id="btn-pos-next" class="btn-primary flex-1" disabled>
+          Continue
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+            <polyline points="9,6 15,12 9,18"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── ONBOARDING: SUMMARY ───────────────────────────────────────── -->
+  <div id="screen-onboarding-summary" class="screen" role="main" aria-label="Your profile summary">
+    <div class="screen-body flex flex-col justify-center gap-8">
+
+      <div class="text-center">
+        <div aria-hidden="true" style="display:flex;justify-content:center;margin-bottom:0.25rem;">
+          <svg width="110" height="110" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg"
+               style="filter:drop-shadow(0 0 28px rgba(107,47,214,0.55)) drop-shadow(0 0 60px rgba(224,42,255,0.2));">
+            <use href="#pitchiq-mark" width="400" height="400"/>
+          </svg>
+        </div>
+        <h2 class="font-display font-black leading-none text-white mt-4"
+            style="font-size:clamp(2rem,6vw,3.5rem);letter-spacing:-0.02em;">
+          Ready,<br/><span class="text-iris-2" id="summary-name">Player</span>?
+        </h2>
+      </div>
+
+      <div class="glass iris-border rounded-2xl p-6 flex flex-col gap-4">
+        <p class="section-header">Your profile</p>
+        <div class="flex flex-col gap-3">
+          <div class="flex justify-between items-center py-3 border-b border-white/5">
+            <span class="text-white/50 text-sm">Name</span>
+            <span class="text-white font-display font-bold" id="summary-name-val">—</span>
+          </div>
+          <div class="flex justify-between items-center py-3 border-b border-white/5">
+            <span class="text-white/50 text-sm">Age Group</span>
+            <span class="text-gold font-display font-bold" id="summary-age-val">—</span>
+          </div>
+          <div class="flex justify-between items-center py-3">
+            <span class="text-white/50 text-sm">Position</span>
+            <span class="text-white font-display font-bold" id="summary-pos-val">—</span>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-begin" class="btn-primary w-full"
+              style="padding:1.25rem; font-size:1.1rem;">
+        Begin My Intelligence Journey
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:currentColor;">
+          <path d="M12 2C12 2 9 5 9 12H6l6 6 6-6h-3c0-7-3-10-3-10z"/>
+          <line x1="9" y1="21" x2="15" y2="21" stroke-width="1.4" opacity="0.6"/>
+        </svg>
+      </button>
+
+      <button id="btn-summary-back" class="btn-ghost w-full text-sm">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+          <polyline points="15,6 9,12 15,18"/>
+        </svg>
+        Edit profile
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       HOME HUB
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-hub" class="screen" role="main" aria-label="Home hub">
+
+    <!-- Top bar -->
+    <div class="fixed top-0 left-0 right-0 z-50 px-4 pt-4 pb-2"
+         style="background:linear-gradient(to bottom, rgba(5,8,15,0.9) 0%, transparent 100%)">
+      <div class="flex items-center justify-between max-w-xl mx-auto">
+        <a href="#" id="nav-logo-link" style="display:flex;align-items:center;gap:10px;text-decoration:none;"
+           aria-label="PitchIQ home">
+          <svg id="nav-ball-mark" width="36" height="36" viewBox="0 0 400 400"
+               xmlns="http://www.w3.org/2000/svg"
+               style="flex-shrink:0;filter:drop-shadow(0 0 8px rgba(107,47,214,0.5));
+                      transition:filter 300ms ease, transform 300ms ease;">
+            <use href="#pitchiq-mark" width="400" height="400"/>
+          </svg>
+          <div>
+            <h1 class="font-display font-black leading-none"
+                style="font-size:1.25rem;letter-spacing:-0.02em;
+                       background:linear-gradient(90deg,#6b2fd6,#e02aff,#00d4ff,#f5c76b);
+                       background-size:300% 100%;
+                       -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+                       background-clip:text;
+                       animation:shimmer 5s linear infinite;">
+              PitchIQ
+            </h1>
+            <p class="text-white/35 text-xs font-body mt-0.5" id="hub-greeting">Good morning</p>
+          </div>
+        </a>
+        <div class="flex items-center gap-2">
+          <div class="level-pill" id="hub-level-badge">
+            <svg class="icon" width="12" height="12" viewBox="0 0 24 24" stroke-width="2" style="stroke:#fff;">
+              <polygon points="12,2 20.7,7 20.7,17 12,22 3.3,17 3.3,7" stroke-width="1.7"/>
+              <path d="M13.5 8l-3 5h3.5l-3 4" stroke-width="1.5"/>
+            </svg>
+            <span id="hub-level-num">1</span>
+          </div>
+          <!-- Audio toggle lives here — never overlaps PRO button -->
+          <button id="audio-toggle" aria-label="Toggle music">
+            <svg class="icon" id="audio-icon-on" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:currentColor;">
+              <path d="M9 18V6l12-3v12"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="15" r="3"/>
+            </svg>
+            <svg class="icon" id="audio-icon-off" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:currentColor;display:none;">
+              <path d="M9 18V6l12-3v12"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="15" r="3"/>
+              <line x1="3" y1="3" x2="21" y2="21" stroke-width="1.8"/>
+            </svg>
+          </button>
+          <button class="btn-ghost pro-pulse" id="btn-pro"
+                  style="padding:0.4rem 0.85rem;font-size:0.72rem;font-family:'Syne',sans-serif;font-weight:700;"
+                  aria-label="Upgrade to Pro">
+            PRO
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen-body pt-20 flex flex-col gap-8">
+
+      <!-- Hero XP panel -->
+      <div class="glass iris-border rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <p class="text-white/45 text-xs font-display tracking-widest uppercase mb-1">Intelligence Score</p>
+            <p class="font-display font-black text-4xl text-white leading-none">
+              <span id="hub-xp-display" class="text-iris-2">0</span>
+              <span class="text-white/25 text-xl font-body">xp</span>
+            </p>
+          </div>
+          <div class="text-right">
+            <div id="hub-hearts" class="flex gap-1 justify-end mb-1">
+              <span class="heart">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:#e02aff;fill:rgba(224,42,255,0.25);filter:drop-shadow(0 0 4px rgba(224,42,255,0.5));">
+                  <path d="M12 21.5C12 21.5 3 15.2 3 8.7A4.7 4.7 0 0112 6.2a4.7 4.7 0 019 2.5C21 15.2 12 21.5 12 21.5z"/>
+                </svg>
+              </span>
+              <span class="heart">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:#e02aff;fill:rgba(224,42,255,0.25);filter:drop-shadow(0 0 4px rgba(224,42,255,0.5));">
+                  <path d="M12 21.5C12 21.5 3 15.2 3 8.7A4.7 4.7 0 0112 6.2a4.7 4.7 0 019 2.5C21 15.2 12 21.5 12 21.5z"/>
+                </svg>
+              </span>
+              <span class="heart">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:#e02aff;fill:rgba(224,42,255,0.25);filter:drop-shadow(0 0 4px rgba(224,42,255,0.5));">
+                  <path d="M12 21.5C12 21.5 3 15.2 3 8.7A4.7 4.7 0 0112 6.2a4.7 4.7 0 019 2.5C21 15.2 12 21.5 12 21.5z"/>
+                </svg>
+              </span>
+            </div>
+            <p class="text-white/35 text-xs font-display tracking-wider">HEARTS</p>
+          </div>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-fill" id="hub-xp-bar" style="width:0%"></div>
+        </div>
+        <div class="flex justify-between mt-2">
+          <span class="text-white/30 text-xs font-body">Level <span id="hub-level-val">1</span></span>
+          <span class="text-white/30 text-xs font-body"><span id="hub-xp-next">100</span> xp to next</span>
+        </div>
+      </div>
+
+      <!-- Stats row -->
+      <div>
+        <p class="section-header">Quick stats</p>
+        <div class="flex gap-3 overflow-x-auto scroll-hide pb-1" id="stats-row">
+          <div class="stat-card">
+            <div class="stat-icon">
+              <svg class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:var(--c-magenta);filter:drop-shadow(0 0 5px rgba(224,42,255,0.5));">
+                <path d="M12 2C12 2 8 6 8 10.5a4 4 0 008 0c0-1.5-1-3-1-3s0 2-2 2c-1.5 0-2-1.5-2-3s1-4 1-4z" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <div class="stat-val" id="stat-streak">0</div>
+            <div class="stat-label">Streak</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">
+              <svg class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:var(--c-gold);filter:drop-shadow(0 0 5px rgba(245,199,107,0.4));">
+                <path d="M7 3h10v8c0 3.3-2.7 6-6 6-3.3 0-6-2.7-6-6"/>
+                <path d="M17 3v8c0 3.3-2.7 6-6 6"/>
+                <path d="M7 4H4v2a3 3 0 003 3"/>
+                <path d="M17 4h3v2a3 3 0 01-3 3"/>
+                <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.4"/>
+                <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.7"/>
+              </svg>
+            </div>
+            <div class="stat-val" id="stat-rank">#—</div>
+            <div class="stat-label">League</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">
+              <svg class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:var(--c-cyan);filter:drop-shadow(0 0 5px rgba(0,212,255,0.4));">
+                <circle cx="12" cy="12" r="10" stroke-width="1.4" opacity="0.4"/>
+                <polyline points="7,12.5 10.5,16 17,9"/>
+              </svg>
+            </div>
+            <div class="stat-val" id="stat-drills">0</div>
+            <div class="stat-label">Drills</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">
+              <svg class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);">
+                <rect x="3" y="13" width="4" height="8" rx="1" opacity="0.5"/>
+                <rect x="10" y="8" width="4" height="13" rx="1" opacity="0.75"/>
+                <rect x="17" y="4" width="4" height="17" rx="1"/>
+              </svg>
+            </div>
+            <div class="stat-val" id="stat-accuracy">0%</div>
+            <div class="stat-label">Accuracy</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="iris-divider"></div>
+
+      <!-- Daily challenge card -->
+      <div>
+        <p class="section-header">Today's intelligence</p>
+        <div class="flex flex-col gap-4">
+
+          <div class="hub-card iris-border" id="card-learn"
+               role="button" tabindex="0" aria-label="Daily learning">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);">
+                <path d="M9 3C6.8 3 5 4.8 5 7c0 1-.4 1.8-1 2.5C3 10.7 3 12 4 13c.6.6.8 1.4.5 2.2C4 16.5 4.2 18 5.5 19S8 20 9 19.5"/>
+                <path d="M15 3c2.2 0 4 1.8 4 4 0 1 .4 1.8 1 2.5 1 1.2 1 2.5 0 3.5-.6.6-.8 1.4-.5 2.2.5 1.3.3 2.8-1 3.8S16 20 15 19.5"/>
+                <line x1="12" y1="3" x2="12" y2="20" stroke-width="1.1" opacity="0.45"/>
+                <circle cx="12" cy="21.2" r="1.5" stroke-width="1.2"/>
+              </svg>
+            </span>
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-display font-bold text-lg text-white leading-tight">Daily Learning</h3>
+                <p class="text-white/45 text-sm mt-1 font-body">
+                  Structured lessons across 10 football intelligence topics.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 ml-3 flex-shrink-0">
+                <span class="league-badge whitespace-nowrap">+45 XP</span>
+                <span class="card-chevron" aria-hidden="true" style="opacity:0.3;transition:opacity 200ms,transform 200ms;">
+                  <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hub-card iris-border" id="card-video"
+               role="button" tabindex="0" aria-label="Video Analysis">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.4" style="stroke:var(--c-cyan);filter:drop-shadow(0 0 6px rgba(0,212,255,0.4));">
+                <rect x="2" y="3" width="20" height="14" rx="2.5"/>
+                <path d="M10 8l5 3-5 3V8z" fill="var(--c-cyan)" stroke="none" opacity="0.8"/>
+                <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.5"/>
+                <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.5"/>
+              </svg>
+            </span>
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-display font-bold text-lg text-white leading-tight">Video Analysis</h3>
+                <p class="text-white/45 text-sm mt-1 font-body">
+                  Upload match footage · AI movement &amp; decision breakdown.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 ml-3 flex-shrink-0">
+                <span class="level-pill" style="font-size:0.6rem;background:rgba(0,212,255,0.15);border:1px solid rgba(0,212,255,0.4);color:var(--c-cyan);">PRO</span>
+                <span class="card-chevron" aria-hidden="true" style="opacity:0.3;transition:opacity 200ms,transform 200ms;">
+                  <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hub-card iris-border" id="card-daily-challenge"
+               role="button" tabindex="0" aria-label="Daily challenge">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);">
+                <rect x="3" y="5" width="18" height="17" rx="2.5" stroke-width="1.7"/>
+                <line x1="3" y1="10" x2="21" y2="10" stroke-width="1.4"/>
+                <line x1="8" y1="3" x2="8" y2="7" stroke-width="1.6"/>
+                <line x1="16" y1="3" x2="16" y2="7" stroke-width="1.6"/>
+                <path d="M13 13.5l-2 4h3.5l-2 3.5" stroke-width="1.4"/>
+              </svg>
+            </span>
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-display font-bold text-lg text-white leading-tight">Daily Challenge</h3>
+                <p class="text-white/45 text-sm mt-1 font-body">
+                  Test your football IQ — 10 questions, all new today.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 ml-3 flex-shrink-0">
+                <span class="league-badge whitespace-nowrap">+50 XP</span>
+                <span class="card-chevron" aria-hidden="true" style="opacity:0.3;transition:opacity 200ms,transform 200ms;">
+                  <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hub-card iris-border" id="card-todays-drill"
+               role="button" tabindex="0" aria-label="Today's drill">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:url(#icon-iris-grad);">
+                <circle cx="12" cy="12" r="9"/>
+                <circle cx="12" cy="12" r="5.5" stroke-width="1.2"/>
+                <circle cx="12" cy="12" r="2" fill="url(#icon-iris-grad)" stroke="none" opacity="0.7"/>
+                <line x1="12" y1="3" x2="12" y2="1" stroke-width="1.8"/>
+                <line x1="12" y1="21" x2="12" y2="23" stroke-width="1.8"/>
+                <line x1="3" y1="12" x2="1" y2="12" stroke-width="1.8"/>
+                <line x1="21" y1="12" x2="23" y2="12" stroke-width="1.8"/>
+              </svg>
+            </span>
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-display font-bold text-lg text-white leading-tight">Today's Drill</h3>
+                <p class="text-white/45 text-sm mt-1 font-body">
+                  Personalised to your position &amp; level.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 ml-3 flex-shrink-0">
+                <span class="league-badge whitespace-nowrap">+30 XP</span>
+                <span class="card-chevron" aria-hidden="true" style="opacity:0.3;transition:opacity 200ms,transform 200ms;">
+                  <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hub-card iris-border" id="card-analysis"
+               role="button" tabindex="0" aria-label="Performance analysis">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);">
+                <circle cx="12" cy="12" r="9"/>
+                <circle cx="12" cy="12" r="5.5" stroke-width="1.1" opacity="0.4"/>
+                <line x1="12" y1="3" x2="12" y2="9.5" stroke-width="1.3" opacity="0.6"/>
+                <line x1="12" y1="12" x2="19.8" y2="16.5" stroke-width="1.3" opacity="0.6"/>
+                <line x1="12" y1="12" x2="4.2" y2="16.5" stroke-width="1.3" opacity="0.6"/>
+                <polygon points="12,6.5 17,14.5 7,14.5" stroke-width="1.2" fill="url(#icon-iris-grad)" fill-opacity="0.12"/>
+              </svg>
+            </span>
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-display font-bold text-lg text-white leading-tight">My Analysis</h3>
+                <p class="text-white/45 text-sm mt-1 font-body">
+                  Review your progress &amp; weak zones.
+                </p>
+              </div>
+              <span class="card-chevron" aria-hidden="true" style="flex-shrink:0;margin-left:0.75rem;opacity:0.3;transition:opacity 200ms,transform 200ms;">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="hub-card iris-border" id="card-league"
+               role="button" tabindex="0" aria-label="League leaderboard">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" width="36" height="36" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:var(--c-gold);filter:drop-shadow(0 0 6px rgba(245,199,107,0.4));">
+                <path d="M7 3h10v8c0 3.3-2.7 6-6 6-3.3 0-6-2.7-6-6"/>
+                <path d="M17 3v8c0 3.3-2.7 6-6 6"/>
+                <path d="M7 4H4v2a3 3 0 003 3"/>
+                <path d="M17 4h3v2a3 3 0 01-3 3"/>
+                <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.4"/>
+                <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.7"/>
+              </svg>
+            </span>
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-display font-bold text-lg text-white leading-tight">League Board</h3>
+                <p class="text-white/45 text-sm mt-1 font-body">
+                  How you rank against your peers.
+                </p>
+              </div>
+              <span class="card-chevron" aria-hidden="true" style="flex-shrink:0;margin-left:0.75rem;opacity:0.3;transition:opacity 200ms,transform 200ms;">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+              </span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bottom nav -->
+    <nav id="main-nav" aria-label="Main navigation">
+      <div class="nav-inner">
+        <button class="nav-item active" data-nav="hub" aria-label="Home">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6">
+            <path d="M3 10L12 3l9 7v10a1 1 0 01-1 1H5a1 1 0 01-1-1V10z"/>
+            <circle cx="12" cy="15" r="2.5" stroke-width="1.2" opacity="0.6"/>
+            <line x1="12" y1="12.5" x2="12" y2="20" stroke-width="0.9" opacity="0.4"/>
+          </svg>
+          <small>Home</small>
+        </button>
+        <button class="nav-item" data-nav="learn" aria-label="Learn">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.5">
+            <path d="M9 3C6.8 3 5 4.8 5 7c0 1-.4 1.8-1 2.5C3 10.7 3 12 4 13c.6.6.8 1.4.5 2.2C4 16.5 4.2 18 5.5 19S8 20 9 19.5"/>
+            <path d="M15 3c2.2 0 4 1.8 4 4 0 1 .4 1.8 1 2.5 1 1.2 1 2.5 0 3.5-.6.6-.8 1.4-.5 2.2.5 1.3.3 2.8-1 3.8S16 20 15 19.5"/>
+            <line x1="12" y1="3" x2="12" y2="20" stroke-width="1.1" opacity="0.45"/>
+            <circle cx="7.5" cy="9" r="1.1" fill="currentColor" stroke="none" opacity="0.6"/>
+            <circle cx="16.5" cy="9" r="1.1" fill="currentColor" stroke="none" opacity="0.6"/>
+            <circle cx="12" cy="21.2" r="1.5" stroke-width="1.2"/>
+          </svg>
+          <small>Learn</small>
+        </button>
+        <button class="nav-item" data-nav="drills" aria-label="Drills">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="5.5" stroke-width="1.2"/>
+            <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" opacity="0.7"/>
+            <line x1="12" y1="3" x2="12" y2="1" stroke-width="1.8"/>
+            <line x1="12" y1="21" x2="12" y2="23" stroke-width="1.8"/>
+            <line x1="3" y1="12" x2="1" y2="12" stroke-width="1.8"/>
+            <line x1="21" y1="12" x2="23" y2="12" stroke-width="1.8"/>
+          </svg>
+          <small>Drills</small>
+        </button>
+        <button class="nav-item" data-nav="analysis" aria-label="Analysis">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6">
+            <rect x="3" y="13" width="4" height="8" rx="1" opacity="0.5"/>
+            <rect x="10" y="8" width="4" height="13" rx="1" opacity="0.75"/>
+            <rect x="17" y="4" width="4" height="17" rx="1"/>
+            <polyline points="5,13 12,8 19,4" stroke-width="1.2" stroke-dasharray="2 2" opacity="0.5"/>
+          </svg>
+          <small>Analysis</small>
+        </button>
+        <button class="nav-item" data-nav="league" aria-label="League">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6">
+            <path d="M7 3h10v8c0 3.3-2.7 6-6 6-3.3 0-6-2.7-6-6"/>
+            <path d="M17 3v8c0 3.3-2.7 6-6 6"/>
+            <path d="M7 4H4v2a3 3 0 003 3"/>
+            <path d="M17 4h3v2a3 3 0 01-3 3"/>
+            <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.4"/>
+            <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.7"/>
+          </svg>
+          <small>League</small>
+        </button>
+        <button class="nav-item" data-nav="profile" aria-label="Profile">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-width="1.4" opacity="0.7"/>
+            <circle cx="17.5" cy="17.5" r="3" stroke-width="1.3"/>
+            <path d="M16.2 17.5l1 1 2-2" stroke-width="1.2"/>
+          </svg>
+          <small>Profile</small>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       DRILLS SCREEN
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-drills" class="screen" role="main" aria-label="Drills">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Drills</h2>
+        <button class="btn-ghost text-sm" id="btn-drills-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+
+      <div class="glass iris-border rounded-2xl p-5 flex flex-col gap-4" id="drill-card">
+        <div class="flex items-center justify-between">
+          <span class="section-header">Question</span>
+          <span id="drill-progress-label" class="text-white/40 text-xs font-display">1 / 10</span>
+        </div>
+        <div class="xp-bar-track">
+          <div id="drill-progress-bar" class="xp-bar-fill" style="width:10%"></div>
+        </div>
+        <p id="drill-question" class="text-white font-body text-lg leading-relaxed mt-2">
+          Loading question…
+        </p>
+        <div id="drill-answers" class="flex flex-col gap-3 mt-2">
+          <!-- Answer cards injected by JS -->
+          <div class="answer-card" data-answer="0">Option A</div>
+          <div class="answer-card" data-answer="1">Option B</div>
+          <div class="answer-card" data-answer="2">Option C</div>
+          <div class="answer-card" data-answer="3">Option D</div>
+        </div>
+      </div>
+
+      <!-- Result feedback -->
+      <div id="drill-feedback" class="glass rounded-2xl p-5 text-center hidden">
+        <div id="drill-feedback-icon" class="flex justify-center mb-3">
+          <svg class="icon" width="48" height="48" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:var(--c-cyan);">
+            <circle cx="12" cy="12" r="10" stroke-width="1.4" opacity="0.4"/>
+            <polyline points="7,12.5 10.5,16 17,9"/>
+          </svg>
+        </div>
+        <p id="drill-feedback-msg" class="text-white font-display font-bold text-lg"></p>
+        <p id="drill-feedback-detail" class="text-white/50 text-sm mt-2 font-body"></p>
+        <button id="btn-drill-next" class="btn-primary mt-5 w-full">
+          Next Question
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;">
+            <polyline points="9,6 15,12 9,18"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       ANALYSIS SCREEN
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-analysis" class="screen" role="main" aria-label="Performance analysis">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Analysis</h2>
+        <button class="btn-ghost text-sm" id="btn-analysis-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+
+      <div class="glass iris-border rounded-2xl p-5">
+        <p class="section-header mb-4">Performance Overview</p>
+        <div class="flex flex-col gap-5" id="analysis-bars">
+          <!-- Each bar -->
+          <div>
+            <div class="flex justify-between mb-2">
+              <span class="text-white/70 text-sm font-body">Tactical IQ</span>
+              <span class="text-white/40 text-sm" id="analysis-tactical-pct">0%</span>
+            </div>
+            <div class="analysis-bar-track">
+              <div class="analysis-bar-fill" id="analysis-tactical-bar"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-2">
+              <span class="text-white/70 text-sm font-body">Technical Skills</span>
+              <span class="text-white/40 text-sm" id="analysis-technical-pct">0%</span>
+            </div>
+            <div class="analysis-bar-track">
+              <div class="analysis-bar-fill" id="analysis-technical-bar"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-2">
+              <span class="text-white/70 text-sm font-body">Decision Making</span>
+              <span class="text-white/40 text-sm" id="analysis-decision-pct">0%</span>
+            </div>
+            <div class="analysis-bar-track">
+              <div class="analysis-bar-fill" id="analysis-decision-bar"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-2">
+              <span class="text-white/70 text-sm font-body">Physical Awareness</span>
+              <span class="text-white/40 text-sm" id="analysis-physical-pct">0%</span>
+            </div>
+            <div class="analysis-bar-track">
+              <div class="analysis-bar-fill" id="analysis-physical-bar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-5">
+        <p class="section-header mb-3">Streak &amp; History</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="glass-deep rounded-xl p-4 text-center">
+            <div class="text-3xl mb-1" aria-hidden="true">
+              <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:var(--c-magenta);filter:drop-shadow(0 0 7px rgba(224,42,255,0.5));">
+                <path d="M12 2C12 2 8 6 8 10.5a4 4 0 008 0c0-1.5-1-3-1-3s0 2-2 2c-1.5 0-2-1.5-2-3s1-4 1-4z" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <div class="font-display font-black text-2xl text-white" id="analysis-streak">0</div>
+            <div class="text-white/35 text-xs tracking-widest uppercase mt-1">Day Streak</div>
+          </div>
+          <div class="glass-deep rounded-xl p-4 text-center">
+            <div class="text-3xl mb-1" aria-hidden="true">
+              <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:var(--c-cyan);filter:drop-shadow(0 0 6px rgba(0,212,255,0.4));">
+                <circle cx="12" cy="12" r="10" stroke-width="1.4" opacity="0.4"/>
+                <polyline points="7,12.5 10.5,16 17,9"/>
+              </svg>
+            </div>
+            <div class="font-display font-black text-2xl text-white" id="analysis-total-drills">0</div>
+            <div class="text-white/35 text-xs tracking-widest uppercase mt-1">Total Drills</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       LEARN SCREEN — Daily curriculum and category quiz selector
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-learn" class="screen" role="main" aria-label="Learn">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Learn</h2>
+        <button class="btn-ghost text-sm" id="btn-learn-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+      <!-- Content injected by learn.js -->
+      <div id="learn-content"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       LEAGUE SCREEN
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-league" class="screen" role="main" aria-label="League leaderboard">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">League</h2>
+        <button class="btn-ghost text-sm" id="btn-league-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+
+      <div class="glass iris-border rounded-2xl p-5 text-center">
+        <p class="text-white/40 text-xs tracking-widest uppercase font-display mb-2">Your Division</p>
+        <div id="league-name" class="font-display font-black text-2xl text-white mb-1">Bronze League</div>
+        <div class="league-badge mx-auto" style="display:inline-flex;align-items:center;gap:6px;">
+          <svg class="icon" width="13" height="13" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:var(--c-gold);">
+            <path d="M7 3h10v8c0 3.3-2.7 6-6 6-3.3 0-6-2.7-6-6"/>
+            <path d="M17 3v8c0 3.3-2.7 6-6 6"/>
+            <path d="M7 4H4v2a3 3 0 003 3"/>
+            <path d="M17 4h3v2a3 3 0 01-3 3"/>
+            <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.4"/>
+            <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.7"/>
+          </svg>
+          Rank <span id="league-rank" class="ml-1">#—</span>
+        </div>
+        <div class="xp-bar-track mt-4">
+          <div class="xp-bar-fill" id="league-progress-bar" style="width:0%"></div>
+        </div>
+        <p class="text-white/30 text-xs mt-2">Progress to next division</p>
+      </div>
+
+      <div class="glass rounded-2xl p-5">
+        <p class="section-header mb-4">Leaderboard</p>
+        <div id="leaderboard-list" class="flex flex-col gap-2" role="list">
+          <!-- Rows injected by JS -->
+          <div class="flex items-center gap-3 py-3 border-b border-white/5" role="listitem">
+            <span class="font-display font-black text-gold w-6 text-center">1</span>
+            <span class="text-white/70 font-body flex-1">—</span>
+            <span class="text-white/40 text-sm font-display">—</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PROFILE SCREEN
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-profile" class="screen" role="main" aria-label="Player profile">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Profile</h2>
+        <button class="btn-ghost text-sm" id="btn-profile-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+
+      <!-- Avatar / info -->
+      <div class="glass iris-border rounded-2xl p-6 text-center flex flex-col gap-3 items-center">
+        <div class="w-20 h-20 rounded-full flex items-center justify-center"
+             style="background:linear-gradient(135deg,#6b2fd6,#e02aff);
+                    box-shadow:0 0 32px rgba(107,47,214,0.55),0 0 64px rgba(224,42,255,0.2);"
+             aria-hidden="true">
+          <svg width="52" height="52" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <use href="#pitchiq-mini" width="64" height="64"/>
+          </svg>
+        </div>
+        <h3 class="font-display font-black text-2xl text-white" id="profile-name">Player</h3>
+        <div class="league-badge" id="profile-age-group">Emerging Talent</div>
+        <div class="flex gap-2 flex-wrap justify-center">
+          <span class="level-pill" id="profile-level">Level 1</span>
+          <span class="level-pill" style="background:rgba(245,199,107,0.2);border:1px solid rgba(245,199,107,0.4);color:var(--c-gold);"
+                id="profile-position">ST</span>
+        </div>
+      </div>
+
+      <!-- Settings inline + link to full settings screen -->
+      <div class="glass rounded-2xl p-5 flex flex-col gap-2">
+        <div class="flex items-center justify-between mb-2">
+          <p class="section-header" style="margin-bottom:0;">Settings</p>
+          <button id="btn-open-settings" class="btn-ghost text-sm" style="padding:0.3rem 0.8rem;font-size:0.72rem;">
+            Full settings
+            <svg class="icon" width="14" height="14" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="9,6 15,12 9,18"/></svg>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between py-3 border-b border-white/5">
+          <span class="text-white/70 text-sm">Sound &amp; Music</span>
+          <button id="toggle-sound" class="btn-ghost text-sm" style="padding:0.4rem 0.9rem;">On</button>
+        </div>
+
+        <div class="flex items-center justify-between py-3 border-b border-white/5">
+          <span class="text-white/70 text-sm">Notifications</span>
+          <button id="toggle-notifications" class="btn-ghost text-sm" style="padding:0.4rem 0.9rem;">On</button>
+        </div>
+
+        <div class="flex items-center justify-between py-3">
+          <span class="text-white/70 text-sm">Reset Progress</span>
+          <button id="btn-reset" class="btn-ghost text-sm" style="padding:0.4rem 0.9rem;border-color:rgba(255,80,80,0.3);color:#f87171;">Reset</button>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-5">
+        <p class="section-header mb-3">Achievements</p>
+        <div id="achievements-list" class="flex flex-wrap gap-2">
+          <!-- Badges injected by JS -->
+          <span class="league-badge" aria-label="First drill completed" style="display:inline-flex;align-items:center;gap:5px;">
+            <svg class="icon" width="13" height="13" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:var(--c-gold);">
+              <polygon points="12,2 20.7,7 20.7,17 12,22 3.3,17 3.3,7" stroke-width="1.7"/>
+              <path d="M13.5 8l-3 5h3.5l-3 4" stroke-width="1.5"/>
+            </svg>
+            First Drill
+          </span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SETTINGS SCREEN (standalone, linked from core.js)
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-settings" class="screen" role="main" aria-label="Settings">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Settings</h2>
+        <button class="btn-ghost text-sm" id="btn-settings-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Back
+        </button>
+      </div>
+      <div class="glass iris-border rounded-2xl p-5 flex flex-col gap-2">
+        <p class="section-header mb-2">Preferences</p>
+        <div class="flex items-center justify-between py-3 border-b border-white/5">
+          <span class="text-white/70 text-sm">Sound</span>
+          <button id="settings-toggle-sound" class="btn-ghost text-sm" style="padding:0.4rem 0.9rem;">On</button>
+        </div>
+        <div class="flex items-center justify-between py-3 border-b border-white/5">
+          <span class="text-white/70 text-sm">Haptics</span>
+          <button id="settings-toggle-haptics" class="btn-ghost text-sm" style="padding:0.4rem 0.9rem;">On</button>
+        </div>
+        <div class="flex items-center justify-between py-3">
+          <span class="text-white/70 text-sm">Reduced Motion</span>
+          <button id="settings-toggle-motion" class="btn-ghost text-sm" style="padding:0.4rem 0.9rem;">Off</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       QUIZ RESULT SCREEN
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-quiz-result" class="screen" role="main" aria-label="Quiz results">
+    <div class="screen-body flex flex-col justify-center gap-8 text-center">
+      <div id="quiz-result-icon" class="flex justify-center" aria-hidden="true">
+        <svg class="icon" width="72" height="72" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:var(--c-gold);filter:drop-shadow(0 0 16px rgba(245,199,107,0.6));">
+          <path d="M7 3h10v8c0 3.3-2.7 6-6 6-3.3 0-6-2.7-6-6"/>
+          <path d="M17 3v8c0 3.3-2.7 6-6 6"/>
+          <path d="M7 4H4v2a3 3 0 003 3"/>
+          <path d="M17 4h3v2a3 3 0 01-3 3"/>
+          <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.4"/>
+          <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.7"/>
+        </svg>
+      </div>
+      <div>
+        <h2 class="font-display font-black text-white leading-none"
+            style="font-size:clamp(2.5rem,8vw,5rem);letter-spacing:-0.02em;">
+          Session<br/><span class="text-iris-2">Complete!</span>
+        </h2>
+        <p class="text-white/40 font-body mt-3" id="quiz-result-summary">Great work today.</p>
+      </div>
+      <div class="glass iris-border rounded-2xl p-6 grid grid-cols-2 gap-4">
+        <div class="text-center">
+          <div class="font-display font-black text-3xl text-gold" id="quiz-result-score">0</div>
+          <div class="text-white/35 text-xs uppercase tracking-widest mt-1">Score</div>
+        </div>
+        <div class="text-center">
+          <div class="font-display font-black text-3xl text-white" id="quiz-result-xp">+0 XP</div>
+          <div class="text-white/35 text-xs uppercase tracking-widest mt-1">Earned</div>
+        </div>
+      </div>
+      <button id="btn-result-home" class="btn-primary w-full">
+        Back to Hub
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.8" style="stroke:currentColor;">
+          <path d="M3 10L12 3l9 7v10a1 1 0 01-1 1H5a1 1 0 01-1-1V10z"/>
+          <circle cx="12" cy="15" r="2.5" stroke-width="1.2" opacity="0.7"/>
+        </svg>
+      </button>
+      <button id="btn-result-retry" class="btn-ghost w-full">
+        Play Again
+        <svg class="icon" width="17" height="17" viewBox="0 0 24 24" stroke-width="1.8" style="stroke:currentColor;">
+          <polyline points="1,4 1,10 7,10"/>
+          <path d="M3.5 15a9 9 0 1 0 .5-5.5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PRO UPSELL — Pricing + full feature list
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-pro" class="screen" role="main" aria-label="Upgrade to Pro">
+    <div class="screen-body flex flex-col gap-6">
+
+      <!-- Header -->
+      <div class="text-center pt-4">
+        <div class="flex justify-center mb-3" aria-hidden="true">
+          <svg class="icon" width="56" height="56" viewBox="0 0 24 24" stroke-width="1.5"
+               style="stroke:url(#icon-iris-grad);filter:drop-shadow(0 0 18px rgba(107,47,214,0.6));">
+            <polygon points="12,2 20.7,7 20.7,17 12,22 3.3,17 3.3,7" stroke-width="1.7"/>
+            <polygon points="12,6 17.2,9 17.2,15 12,18 6.8,15 6.8,9" stroke-width="0.9" opacity="0.35"/>
+            <path d="M13.5 8l-3 5h3.5l-3 4" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <h2 class="font-display font-black leading-none text-white"
+            style="font-size:clamp(2.2rem,6vw,3.8rem);letter-spacing:-0.02em;">
+          Unlock <span class="text-iris-2">PitchIQ Pro</span>
+        </h2>
+        <p class="text-white/40 font-body mt-2 text-sm">Everything you need to dominate the pitch.</p>
+      </div>
+
+      <!-- Pricing cards -->
+      <div class="flex gap-3" id="pricing-cards">
+
+        <!-- Monthly -->
+        <div class="glass rounded-2xl p-5 flex-1 flex flex-col gap-2 cursor-pointer iris-border"
+             id="plan-monthly" role="radio" aria-checked="false" tabindex="0">
+          <p class="section-header" style="margin-bottom:0;">Monthly</p>
+          <div class="flex items-baseline gap-1 mt-1">
+            <span class="font-display font-black text-3xl text-white">£4.99</span>
+            <span class="text-white/35 text-xs font-body">/month</span>
+          </div>
+          <p class="text-white/35 text-xs font-body">Cancel anytime</p>
+        </div>
+
+        <!-- Annual — recommended -->
+        <div class="rounded-2xl p-5 flex-1 flex flex-col gap-2 cursor-pointer relative overflow-hidden"
+             id="plan-annual" role="radio" aria-checked="true" tabindex="0"
+             style="background:linear-gradient(135deg,rgba(107,47,214,0.35),rgba(224,42,255,0.2));
+                    border:1.5px solid rgba(224,42,255,0.5);
+                    box-shadow:0 0 32px rgba(107,47,214,0.3);">
+          <!-- Recommended pill -->
+          <div style="position:absolute;top:-1px;right:12px;
+                      background:linear-gradient(135deg,#6b2fd6,#e02aff);
+                      padding:3px 10px;border-radius:0 0 8px 8px;
+                      font-family:'Syne',sans-serif;font-size:0.6rem;font-weight:800;
+                      letter-spacing:0.1em;color:#fff;">BEST VALUE</div>
+          <p class="section-header" style="margin-bottom:0;color:rgba(224,42,255,0.8);">Annual</p>
+          <div class="flex items-baseline gap-1 mt-1">
+            <span class="font-display font-black text-3xl text-white">£2.99</span>
+            <span class="text-white/35 text-xs font-body">/month</span>
+          </div>
+          <p style="color:var(--c-gold);font-size:0.72rem;font-family:'Syne',sans-serif;font-weight:700;">
+            Save 40% · £35.88/year
+          </p>
+        </div>
+
+      </div>
+
+      <!-- 7-day trial banner -->
+      <div class="glass rounded-xl p-3 text-center" style="border-color:rgba(0,212,255,0.25);">
+        <p class="font-display font-bold text-sm" style="color:var(--c-cyan);">
+          7-day free trial included — cancel before it ends and pay nothing
+        </p>
+      </div>
+
+      <!-- Feature list -->
+      <div class="glass rounded-2xl p-5 flex flex-col gap-3" id="pro-features">
+        <p class="section-header">Everything in Pro</p>
+
+        <div class="flex gap-3 items-start py-2 border-b border-white/5">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);flex-shrink:0;margin-top:2px;">
+            <path d="M9 3C6.8 3 5 4.8 5 7c0 1-.4 1.8-1 2.5C3 10.7 3 12 4 13c.6.6.8 1.4.5 2.2C4 16.5 4.2 18 5.5 19S8 20 9 19.5"/>
+            <path d="M15 3c2.2 0 4 1.8 4 4 0 1 .4 1.8 1 2.5 1 1.2 1 2.5 0 3.5-.6.6-.8 1.4-.5 2.2.5 1.3.3 2.8-1 3.8S16 20 15 19.5"/>
+            <line x1="12" y1="3" x2="12" y2="20" stroke-width="1.1" opacity="0.45"/>
+            <circle cx="12" cy="21.2" r="1.5" stroke-width="1.2"/>
+          </svg>
+          <div>
+            <h4 class="text-white font-display font-bold text-sm">Full Learning Curriculum</h4>
+            <p class="text-white/45 text-xs font-body mt-0.5">1,000+ questions · 10 categories · structured lessons · daily content</p>
+          </div>
+        </div>
+
+        <div class="flex gap-3 items-start py-2 border-b border-white/5">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:var(--c-cyan);flex-shrink:0;margin-top:2px;">
+            <rect x="2" y="3" width="20" height="14" rx="2.5"/>
+            <path d="M10 8l5 3-5 3V8z" fill="currentColor" stroke="none" opacity="0.8"/>
+            <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.5"/>
+            <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.5"/>
+          </svg>
+          <div>
+            <h4 class="text-white font-display font-bold text-sm">Video Analysis</h4>
+            <p class="text-white/45 text-xs font-body mt-0.5">Upload match clips · AI breakdown of movement, positioning &amp; decisions</p>
+          </div>
+        </div>
+
+        <div class="flex gap-3 items-start py-2 border-b border-white/5">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);flex-shrink:0;margin-top:2px;">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="5.5" stroke-width="1.1" opacity="0.4"/>
+            <line x1="12" y1="3" x2="12" y2="9.5" stroke-width="1.3" opacity="0.6"/>
+            <line x1="12" y1="12" x2="19.8" y2="16.5" stroke-width="1.3" opacity="0.6"/>
+            <line x1="12" y1="12" x2="4.2" y2="16.5" stroke-width="1.3" opacity="0.6"/>
+            <polygon points="12,6.5 17,14.5 7,14.5" stroke-width="1.2" fill="url(#icon-iris-grad)" fill-opacity="0.15"/>
+          </svg>
+          <div>
+            <h4 class="text-white font-display font-bold text-sm">Advanced Performance Analysis</h4>
+            <p class="text-white/45 text-xs font-body mt-0.5">Deep-dive radar charts · position-specific benchmarking · trend graphs</p>
+          </div>
+        </div>
+
+        <div class="flex gap-3 items-start py-2 border-b border-white/5">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:var(--c-gold);flex-shrink:0;margin-top:2px;">
+            <path d="M7 3h10v8c0 3.3-2.7 6-6 6-3.3 0-6-2.7-6-6"/>
+            <path d="M17 3v8c0 3.3-2.7 6-6 6"/>
+            <path d="M7 4H4v2a3 3 0 003 3"/>
+            <path d="M17 4h3v2a3 3 0 01-3 3"/>
+            <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.4"/>
+            <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.7"/>
+          </svg>
+          <div>
+            <h4 class="text-white font-display font-bold text-sm">Elite Global League</h4>
+            <p class="text-white/45 text-xs font-body mt-0.5">Compete globally · unlimited league play · weekly rankings · prizes</p>
+          </div>
+        </div>
+
+        <div class="flex gap-3 items-start py-2 border-b border-white/5">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.6" style="stroke:var(--c-magenta);flex-shrink:0;margin-top:2px;">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="5.5" stroke-width="1.2"/>
+            <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" opacity="0.7"/>
+            <line x1="12" y1="3" x2="12" y2="1" stroke-width="1.8"/>
+            <line x1="12" y1="21" x2="12" y2="23" stroke-width="1.8"/>
+            <line x1="3" y1="12" x2="1" y2="12" stroke-width="1.8"/>
+            <line x1="21" y1="12" x2="23" y2="12" stroke-width="1.8"/>
+          </svg>
+          <div>
+            <h4 class="text-white font-display font-bold text-sm">Unlimited Drills &amp; No Ads</h4>
+            <p class="text-white/45 text-xs font-body mt-0.5">Unlimited hearts · all drill packs · zero interruptions</p>
+          </div>
+        </div>
+
+        <div class="flex gap-3 items-start py-2">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:var(--c-cyan);flex-shrink:0;margin-top:2px;">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <path d="M14 17.5h7M17.5 14v7" stroke-width="1.6"/>
+          </svg>
+          <div>
+            <h4 class="text-white font-display font-bold text-sm">Coach &amp; Academy Tools</h4>
+            <p class="text-white/45 text-xs font-body mt-0.5">Session planners · squad management · export reports · coach dashboard</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- CTA -->
+      <button id="btn-pro-upgrade" class="btn-primary w-full" style="font-size:1.1rem;padding:1.2rem;">
+        Start Free 7-Day Trial
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.7" style="stroke:currentColor;">
+          <path d="M12 2C12 2 9 5 9 12H6l6 6 6-6h-3c0-7-3-10-3-10z"/>
+          <line x1="9" y1="21" x2="15" y2="21" stroke-width="1.4" opacity="0.6"/>
+        </svg>
+      </button>
+
+      <p class="text-white/25 text-xs text-center font-body" style="margin-top:-0.5rem;">
+        Secure payment · Auto-renews · Cancel anytime in Settings
+      </p>
+
+      <button id="btn-pro-close" class="btn-ghost w-full">Maybe later</button>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       VIDEO ANALYSIS SCREEN (Pro feature)
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-video" class="screen" role="main" aria-label="Video Analysis">
+    <div class="screen-body pt-20 flex flex-col gap-6">
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Video Analysis</h2>
+        <button class="btn-ghost text-sm" id="btn-video-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+
+      <!-- Upload zone -->
+      <div class="glass iris-border rounded-2xl p-6 text-center flex flex-col gap-4 items-center"
+           id="video-upload-zone" style="cursor:pointer;min-height:180px;justify-content:center;">
+        <svg class="icon" width="48" height="48" viewBox="0 0 24 24" stroke-width="1.4"
+             style="stroke:url(#icon-iris-grad);opacity:0.7;">
+          <rect x="2" y="3" width="20" height="14" rx="2.5"/>
+          <path d="M10 8l5 3-5 3V8z" fill="url(#icon-iris-grad)" stroke="none" opacity="0.8"/>
+          <line x1="8" y1="21" x2="16" y2="21" stroke-width="1.5"/>
+          <line x1="12" y1="17" x2="12" y2="21" stroke-width="1.5"/>
+        </svg>
+        <div>
+          <h3 class="font-display font-bold text-white">Upload match footage</h3>
+          <p class="text-white/40 text-sm font-body mt-1">MP4 · MOV · up to 500MB · 3–90 minutes</p>
+        </div>
+        <button class="btn-primary" style="padding:0.75rem 2rem;" id="btn-video-upload">
+          Choose Video
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" style="stroke:currentColor;">
+            <polyline points="16,16 12,12 8,16"/><line x1="12" y1="12" x2="12" y2="21"/>
+            <path d="M20.4 6A9 9 0 1 0 4.6 17.5"/>
+          </svg>
+        </button>
+        <input type="file" id="video-file-input" accept="video/*" style="display:none;" aria-label="Upload video file"/>
+      </div>
+
+      <!-- What AI analyses -->
+      <div class="glass rounded-2xl p-5">
+        <p class="section-header mb-3">What the AI analyses</p>
+        <div class="flex flex-col gap-3">
+          <div class="flex gap-3 items-center">
+            <div class="level-pill" style="font-size:0.65rem;padding:0.2rem 0.6rem;">AI</div>
+            <span class="text-white/70 text-sm font-body">Movement patterns &amp; off-ball positioning</span>
+          </div>
+          <div class="flex gap-3 items-center">
+            <div class="level-pill" style="font-size:0.65rem;padding:0.2rem 0.6rem;">AI</div>
+            <span class="text-white/70 text-sm font-body">Decision-making in key moments</span>
+          </div>
+          <div class="flex gap-3 items-center">
+            <div class="level-pill" style="font-size:0.65rem;padding:0.2rem 0.6rem;">AI</div>
+            <span class="text-white/70 text-sm font-body">Technical execution — first touch, passing, shooting</span>
+          </div>
+          <div class="flex gap-3 items-center">
+            <div class="level-pill" style="font-size:0.65rem;padding:0.2rem 0.6rem;">AI</div>
+            <span class="text-white/70 text-sm font-body">Pressing intensity and recovery runs</span>
+          </div>
+          <div class="flex gap-3 items-center">
+            <div class="level-pill" style="font-size:0.65rem;padding:0.2rem 0.6rem;">AI</div>
+            <span class="text-white/70 text-sm font-body">Personalised development report with drill recommendations</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Previous analyses placeholder -->
+      <div class="glass rounded-2xl p-5">
+        <p class="section-header mb-3">Recent analyses</p>
+        <div id="video-analyses-list" class="flex flex-col gap-2">
+          <div class="text-center py-6 text-white/25 font-body text-sm">
+            No videos analysed yet.<br/>Upload your first clip above.
+          </div>
+        </div>
+      </div>
+
+      <!-- Pro lock if not subscribed -->
+      <div class="glass rounded-2xl p-5 text-center" id="video-pro-lock"
+           style="border-color:rgba(224,42,255,0.3);display:none;">
+        <svg class="icon" width="32" height="32" viewBox="0 0 24 24" stroke-width="1.6"
+             style="stroke:var(--c-magenta);display:block;margin:0 auto 0.75rem;">
+          <rect x="5" y="11" width="14" height="11" rx="2.5" stroke-width="1.7"/>
+          <path d="M8 11V7a4 4 0 018 0v4"/>
+          <circle cx="12" cy="16.5" r="1.6" fill="currentColor" stroke="none" opacity="0.6"/>
+        </svg>
+        <h4 class="font-display font-bold text-white mb-1">Pro Feature</h4>
+        <p class="text-white/40 text-sm font-body mb-4">Video Analysis requires PitchIQ Pro.</p>
+        <button class="btn-primary" onclick="window.pitchIQTransition('screen-pro')"
+                style="padding:0.75rem 2rem;">Unlock Pro</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       EXTRA / CUSTOM SCREENS (preserve IDs for JS hooks)
+       ══════════════════════════════════════════════════════════════ -->
+
+  <!-- ══════════════════════════════════════════════════════════════
+       DAILY CHALLENGE INTRO SCREEN
+       ══════════════════════════════════════════════════════════════ -->
+  <div id="screen-challenge" class="screen" role="main" aria-label="Daily challenge">
+    <div class="screen-body pt-20 flex flex-col gap-6 justify-center">
+
+      <div class="flex items-center justify-between">
+        <h2 class="font-display font-black text-3xl text-white">Daily Challenge</h2>
+        <button class="btn-ghost text-sm" id="btn-challenge-back">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2.2" style="stroke:currentColor;"><polyline points="15,6 9,12 15,18"/></svg>
+          Hub
+        </button>
+      </div>
+
+      <!-- Challenge description card -->
+      <div class="glass iris-border rounded-2xl p-6 flex flex-col gap-4">
+        <div style="display:flex;justify-content:center;margin-bottom:0.5rem;">
+          <svg class="icon" width="56" height="56" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:url(#icon-iris-grad);">
+            <rect x="3" y="5" width="18" height="17" rx="2.5" stroke-width="1.7"/>
+            <line x1="3" y1="10" x2="21" y2="10" stroke-width="1.4"/>
+            <line x1="8" y1="3" x2="8" y2="7" stroke-width="1.6"/>
+            <line x1="16" y1="3" x2="16" y2="7" stroke-width="1.6"/>
+            <path d="M13 13.5l-2 4h3.5l-2 3.5" stroke-width="1.4"/>
+          </svg>
+        </div>
+        <h3 class="font-display font-black text-xl text-white text-center">Today's Football IQ Test</h3>
+        <p class="text-white/50 text-sm text-center font-body leading-relaxed">
+          10 fresh questions across tactics, rules, history and technique.
+          New questions every day. How far can you go?
+        </p>
+        <div class="flex justify-around mt-2">
+          <div class="text-center">
+            <div class="font-display font-black text-2xl" style="background:var(--grad-iris2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">10</div>
+            <div class="text-white/35 text-xs tracking-widest uppercase">Questions</div>
+          </div>
+          <div class="text-center">
+            <div class="font-display font-black text-2xl" style="background:var(--grad-iris2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">+50</div>
+            <div class="text-white/35 text-xs tracking-widest uppercase">XP Available</div>
+          </div>
+          <div class="text-center">
+            <div class="font-display font-black text-2xl" style="background:var(--grad-iris2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">5</div>
+            <div class="text-white/35 text-xs tracking-widest uppercase">Categories</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-start-challenge" class="btn-primary w-full" style="font-size:1.05rem;padding:1.1rem;">
+        Start Challenge
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="2" style="stroke:currentColor;">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="10,8.5 17,12 10,15.5" fill="currentColor" stroke="none" opacity="0.9"/>
+        </svg>
+      </button>
+
+      <div id="challenge-content"></div>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     SCRIPTS
+     ═══════════════════════════════════════════════════════════════════ -->
+<script>
+/* ── GSAP REGISTER ────────────────────────────────────────────────── */
+gsap.registerPlugin(ScrollTrigger);
+document.body.classList.add('gsap-active');
+
+/* ── LENIS SMOOTH SCROLL ──────────────────────────────────────────── */
+let lenis;
+if (typeof Lenis !== 'undefined') {
+  lenis = new Lenis({ lerp: 0.12, smoothWheel: true, touchMultiplier: 1.8 });
+  // Integrate with GSAP ticker — single rAF loop, no double-frame jank
+  gsap.ticker.add((time) => { lenis.raf(time * 1000); });
+  gsap.ticker.lagSmoothing(0); // prevent GSAP skipping frames under load
+}
+
+/* ── STARFIELD CANVAS ─────────────────────────────────────────────── */
+(function() {
+  const canvas = document.getElementById('starfield');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+  let W, H;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  function initStars() {
+    stars = [];
+    const count = Math.floor(W * H / 8000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.2 + 0.2,
+        a: Math.random() * 0.5 + 0.1,
+        sp: Math.random() * 0.3 + 0.05,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    stars.forEach(s => {
+      const alpha = s.a * (0.7 + 0.3 * Math.sin(t * 0.001 * s.sp + s.phase));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', () => { resize(); initStars(); });
+  resize(); initStars(); requestAnimationFrame(draw);
+})();
+
+/* ── AUDIO MANAGER ────────────────────────────────────────────────── */
+// Royalty-free tracks — Pixabay public embed URLs (no login required)
+// Replace with your own hosted .mp3 files for production
+const TRACKS = {
+  onboarding: 'https://cdn.pixabay.com/audio/2022/10/30/audio_52d20a6749.mp3',
+  home:       'https://cdn.pixabay.com/audio/2023/06/08/audio_b88dd5b9a3.mp3',
+  drills:     'https://cdn.pixabay.com/audio/2022/08/02/audio_884fe92c21.mp3',
+  analysis:   'https://cdn.pixabay.com/audio/2022/10/25/audio_946b0939c1.mp3',
+  fallback:   'https://cdn.pixabay.com/audio/2022/01/18/audio_d0c6ff1f2f.mp3',
+};
+
+const SCREEN_TRACK_MAP = {
+  'screen-onboarding-name':     'onboarding',
+  'screen-onboarding-dob':      'onboarding',
+  'screen-onboarding-position': 'onboarding',
+  'screen-onboarding-summary':  'onboarding',
+  'screen-video':               'home',
+  'screen-learn':               'home',
+  'screen-hub':                 'home',
+  'screen-drills':              'drills',
+  'screen-challenge':           'drills',
+  'screen-analysis':            'analysis',
+  'screen-quiz-result':         'home',
+  'screen-league':              'home',
+  'screen-profile':             'home',
+  'screen-pro':                 'home',
+  'screen-settings':            'home',
+};
+
+const audioManager = (() => {
+  let current      = null;
+  let muted        = false;
+  let started      = false; // whether user has interacted (autoplay policy)
+  let pendingPlay  = null;  // track to play once interaction happens
+  const nodes      = {};
+  let ctx          = null;  // deferred until first gesture
+
+  function _getCtx() {
+    if (!ctx) {
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { ctx = null; }
+    }
+    return ctx;
+  }
+
+  function _load(key) {
+    if (!TRACKS[key]) return null;
+    if (nodes[key]) return nodes[key];
+    const audio       = new Audio();
+    audio.src         = TRACKS[key];
+    audio.loop        = true;
+    audio.volume      = 0;
+    audio.preload     = 'none'; // don't preload until needed
+    nodes[key]        = audio;
+    return audio;
+  }
+
+  function _doPlay(trackKey) {
+    const audio = _load(trackKey);
+    if (!audio) return;
+    _getCtx(); // ensure context exists
+    audio.volume = 0;
+    const promise = audio.play();
+    if (promise !== undefined) {
+      promise.then(() => {
+        gsap.to(audio, { volume: 0.28, duration: 1.2, ease: 'power1.out' });
+      }).catch(() => {
+        // Autoplay blocked — queue for next interaction
+        pendingPlay = trackKey;
+      });
+    }
+  }
+
+  function play(screenKey) {
+    if (muted) return;
+    const trackKey = SCREEN_TRACK_MAP[screenKey] || 'fallback';
+    if (current === trackKey) return;
+
+    // Fade out old track
+    if (current && nodes[current]) {
+      const old = nodes[current];
+      gsap.to(old, { volume: 0, duration: 0.8, ease: 'power1.in',
+        onComplete: () => { old.pause(); old.currentTime = 0; } });
+    }
+    current = trackKey;
+
+    if (!started) {
+      // Not yet had user gesture — queue it
+      pendingPlay = trackKey;
+      return;
+    }
+    _doPlay(trackKey);
+  }
+
+  // Call this on first meaningful user interaction
+  function unlock() {
+    if (started) return;
+    started = true;
+    _getCtx();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    if (pendingPlay && !muted) {
+      _doPlay(pendingPlay);
+      pendingPlay = null;
+    }
+  }
+
+  function _setAudioIcon(isMuted) {
+    const on  = document.getElementById('audio-icon-on');
+    const off = document.getElementById('audio-icon-off');
+    if (on)  on.style.display  = isMuted ? 'none' : '';
+    if (off) off.style.display = isMuted ? ''     : 'none';
+  }
+
+  function mute() {
+    muted = true;
+    Object.values(nodes).forEach(a => {
+      if (a && !a.paused) gsap.to(a, { volume: 0, duration: 0.4 });
+    });
+    _setAudioIcon(true);
+    try { localStorage.setItem('pitchiq_muted','1'); } catch(e) {}
+  }
+
+  function unmute() {
+    muted = false;
+    _setAudioIcon(false);
+    if (current) _doPlay(current);
+    try { localStorage.removeItem('pitchiq_muted'); } catch(e) {}
+  }
+
+  function toggle() { muted ? unmute() : mute(); }
+
+  // Restore mute preference
+  try { if (localStorage.getItem('pitchiq_muted')) { muted = true; _setAudioIcon(true); } } catch(e) {}
+
+  return { play, mute, unmute, toggle, unlock };
+})();
+window.audioManager = audioManager;
+
+// Unlock audio on first interaction anywhere in the document
+['pointerdown','keydown','touchstart'].forEach(evt => {
+  document.addEventListener(evt, () => audioManager.unlock(), { once: true, passive: true });
+});
+
+document.getElementById('audio-toggle').addEventListener('click', () => {
+  audioManager.unlock(); // ensure AudioContext starts on this gesture
+  audioManager.toggle();
+});
+
+/* ── SCREEN TRANSITION ENGINE ─────────────────────────────────────── */
+function pitchIQTransition(targetId, callback) {
+  const current = document.querySelector('.screen.on');
+  const target  = document.getElementById(targetId);
+  if (!target) { if (callback) callback(); return; }
+  if (current === target) { if (callback) callback(); return; }
+
+  // Pre-set will-change to hint compositor before animation
+  if (target) target.style.willChange = 'opacity, transform';
+
+  if (current) {
+    // Fade out only — no scale (scale on full-height screens causes reflow)
+    gsap.to(current, {
+      opacity: 0,
+      duration: 0.22,
+      ease: 'power2.in',
+      onComplete: () => {
+        current.classList.remove('on');
+        gsap.set(current, { clearProps: 'opacity,willChange' });
+        showTarget();
+      }
+    });
+  } else {
+    showTarget();
+  }
+
+  function showTarget() {
+    if (callback) callback();
+    target.classList.add('on');
+    gsap.fromTo(target,
+      { opacity: 0, y: 16 },
+      {
+        opacity: 1, y: 0,
+        duration: 0.38,
+        ease: 'power3.out',
+        clearProps: 'opacity,transform,willChange',
+        onComplete: () => {
+          target.style.willChange = '';
+          staggerReveal(target);
+        }
+      }
+    );
+    updateNav(targetId);
+    audioManager.play(targetId);
+    updateOnboardingBar(targetId);
+  }
+}
+window.pitchIQTransition = pitchIQTransition;
+
+/* Expose a compatible showScreen override for JS modules */
+window.__pitchIQShowScreen = function(id) {
+  pitchIQTransition(id);
+};
+
+/* ── STAGGER REVEAL ───────────────────────────────────────────────── */
+function staggerReveal(screen) {
+  // Only animate block-level containers — NOT h2/text (background-clip:text + opacity = flicker)
+  const els = screen.querySelectorAll(
+    '.hub-card, .stat-card, .position-card, .glass:not(.iris-border), .answer-card, .btn-primary'
+  );
+  if (!els.length) return;
+  gsap.fromTo(els,
+    { opacity: 0, y: 18 },
+    {
+      opacity: 1, y: 0,
+      duration: 0.32,
+      ease: 'power2.out',
+      stagger: 0.045,
+      clearProps: 'opacity,transform',
+    }
+  );
+}
+
+/* ── NAV ACTIVE STATE ─────────────────────────────────────────────── */
+function updateNav(screenId) {
+  document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+  const map = {
+    'screen-hub':      'hub',
+    'screen-learn':    'learn',
+    'screen-drills':   'drills',
+    'screen-analysis': 'analysis',
+    'screen-league':   'league',
+    'screen-profile':  'profile',
+  };
+  const key = map[screenId];
+  if (key) {
+    const btn = document.querySelector(`.nav-item[data-nav="${key}"]`);
+    if (btn) btn.classList.add('active');
+  }
+  // Show / hide nav
+  const showNav = ['screen-hub','screen-learn','screen-drills','screen-analysis','screen-league','screen-profile','screen-video'].includes(screenId);
+  document.getElementById('main-nav').style.display = showNav ? '' : 'none';
+}
+
+/* ── ONBOARDING PROGRESS BAR ──────────────────────────────────────── */
+function updateOnboardingBar(screenId) {
+  const track = document.getElementById('onboarding-progress-bar-track');
+  const bar   = document.getElementById('onboarding-progress-bar');
+  const steps = {
+    'screen-onboarding-name':     20,
+    'screen-onboarding-dob':      40,
+    'screen-onboarding-position': 70,
+    'screen-onboarding-summary':  100,
+  };
+  if (steps[screenId] !== undefined) {
+    track.style.display = '';
+    gsap.to(bar, { width: steps[screenId] + '%', duration: 0.6, ease: 'power2.out' });
+  } else {
+    track.style.display = 'none';
+  }
+}
+
+/* ── ONBOARDING: NAME SCREEN ──────────────────────────────────────── */
+(function() {
+  const input    = document.getElementById('player-name');
+  const btnNext  = document.getElementById('btn-name-next');
+  const preview  = document.getElementById('name-preview');
+  const greeting = document.getElementById('name-greeting');
+  const ball     = document.getElementById('name-screen-ball');
+
+  input.addEventListener('input', () => {
+    const val = input.value.trim();
+    btnNext.disabled = val.length < 2;
+    if (val.length >= 2) {
+      preview.textContent = val;
+      gsap.to(greeting, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' });
+      // Kick the ball mark with elastic snap-back
+      if (ball) {
+        gsap.to(ball, {
+          x: 16, rotation: 22, scale: 1.08, duration: 0.18, ease: 'power2.out',
+          onComplete: () => gsap.to(ball, {
+            x: 0, rotation: 0, scale: 1, duration: 0.55, ease: 'elastic.out(1, 0.5)'
+          })
+        });
+        if (navigator.vibrate) navigator.vibrate(6);
+      }
+    } else {
+      gsap.to(greeting, { opacity: 0, y: 12, duration: 0.3 });
+    }
+  });
+
+  // Tap ball for fun jiggle
+  if (ball) {
+    ball.addEventListener('click', () => {
+      gsap.fromTo(ball,
+        { rotation: -15, scale: 0.9 },
+        { rotation: 0, scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.4)' }
+      );
+      if (navigator.vibrate) navigator.vibrate([8, 40, 8]);
+    });
+  }
+
+  btnNext.addEventListener('click', () => {
+    if (!btnNext.disabled) window.pitchIQTransition('screen-onboarding-dob');
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !btnNext.disabled) btnNext.click(); });
+})();
+
+/* ── ONBOARDING: DOB WHEELS ───────────────────────────────────────── */
+(function() {
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const ITEM_H = 56; // px, matches .dob-item height
+
+  let selected = { day: null, month: null, year: null };
+
+  function buildWheel(id, items) {
+    const scroller = document.getElementById(id);
+    // Padding items top/bottom so selection centers
+    const pad = 2;
+    for (let p = 0; p < pad; p++) {
+      const el = document.createElement('div');
+      el.className = 'dob-item'; el.textContent = '';
+      scroller.appendChild(el);
+    }
+    items.forEach((item, i) => {
+      const el = document.createElement('div');
+      el.className = 'dob-item';
+      el.textContent = typeof item === 'number' ? String(item).padStart(2,'0') : item;
+      el.dataset.value = typeof item === 'number' ? item : (i + 1);
+      scroller.appendChild(el);
+    });
+    for (let p = 0; p < pad; p++) {
+      const el = document.createElement('div');
+      el.className = 'dob-item'; el.textContent = '';
+      scroller.appendChild(el);
+    }
+    // Scroll listener
+    scroller.addEventListener('scroll', () => onWheelScroll(scroller, id), { passive: true });
+  }
+
+  function onWheelScroll(scroller, id) {
+    const items = scroller.querySelectorAll('.dob-item[data-value]');
+    if (!items.length) return;
+    const idx = Math.min(Math.max(0, Math.round(scroller.scrollTop / ITEM_H)), items.length - 1);
+    items.forEach((el, i) => {
+      el.classList.toggle('active', i === idx);
+      el.classList.toggle('near', Math.abs(i - idx) === 1);
+    });
+    const active = items[idx];
+    if (!active) return;
+    const val = active.dataset.value;
+    if (id === 'dob-day-scroll')   selected.day   = parseInt(val);
+    if (id === 'dob-month-scroll') selected.month = parseInt(val);
+    if (id === 'dob-year-scroll')  selected.year  = parseInt(val);
+    updateAgeGroup();
+    if (navigator.vibrate) navigator.vibrate(6);
+  }
+
+  // Days 1–31
+  const days = Array.from({length: 31}, (_, i) => i + 1);
+  // Months
+  const months = MONTHS;
+  // Years (2015 → 1950)
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({length: 70}, (_, i) => currentYear - 5 - i);
+
+  buildWheel('dob-day-scroll',   days);
+  buildWheel('dob-month-scroll', months);
+  buildWheel('dob-year-scroll',  years);
+
+  // Scroll each to sensible defaults
+  setTimeout(() => {
+    const dayS   = document.getElementById('dob-day-scroll');
+    const monS   = document.getElementById('dob-month-scroll');
+    const yrS    = document.getElementById('dob-year-scroll');
+    // Default to ~15 years ago
+    dayS.scrollTop = 0;
+    monS.scrollTop = 0;
+    yrS.scrollTop  = 15 * ITEM_H;
+    selected = { day: 1, month: 1, year: currentYear - 15 };
+    updateAgeGroup();
+  }, 100);
+
+  // Typed input (DD.MM.YYYY)
+  const typed = document.getElementById('dob-typed');
+  typed.addEventListener('input', () => {
+    let v = typed.value.replace(/[^\d]/g,'');
+    let formatted = '';
+    if (v.length >= 2) formatted = v.slice(0,2) + '.';
+    else formatted = v;
+    if (v.length >= 4) formatted = v.slice(0,2) + '.' + v.slice(2,4) + '.';
+    if (v.length >= 8) formatted = v.slice(0,2) + '.' + v.slice(2,4) + '.' + v.slice(4,8);
+    typed.value = formatted;
+
+    if (v.length === 8) {
+      const d = parseInt(v.slice(0,2));
+      const m = parseInt(v.slice(2,4));
+      const y = parseInt(v.slice(4,8));
+      if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1930 && y <= currentYear) {
+        selected = { day: d, month: m, year: y };
+        updateAgeGroup();
+        if (navigator.vibrate) navigator.vibrate(8);
+      }
+    }
+  });
+
+  function updateAgeGroup() {
+    if (!selected.day || !selected.month || !selected.year) return;
+    const dob  = new Date(selected.year, selected.month - 1, selected.day);
+    const today= new Date();
+    let age    = today.getFullYear() - dob.getFullYear();
+    const m    = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+
+    let group = '';
+    if      (age < 8)  group = '⭐ Mini Kickers';
+    else if (age < 10) group = '🌱 U-10 Foundation';
+    else if (age < 12) group = '⚡ U-12 Development';
+    else if (age < 14) group = '🎯 U-14 Elite Academy';
+    else if (age < 16) group = '🔥 U-16 Rising Star';
+    else if (age < 18) group = '⚡ U-18 Emerging Talent';
+    else if (age < 21) group = '🚀 U-21 Pro Pathway';
+    else if (age < 30) group = '🏆 Senior Professional';
+    else if (age < 40) group = '🎖️ Experienced Pro';
+    else               group = '👑 Veteran Intelligence';
+
+    const badge   = document.getElementById('age-group-badge');
+    const preview = document.getElementById('age-group-preview');
+    // Use a dedicated text span inside badge so the SVG icon isn't wiped
+    let textNode = badge.querySelector('.badge-text');
+    if (!textNode) {
+      textNode = document.createElement('span');
+      textNode.className = 'badge-text';
+      badge.appendChild(textNode);
+    }
+    gsap.to(badge, { opacity: 0, y: -8, duration: 0.2, onComplete: () => {
+      textNode.textContent = group;
+      gsap.to(badge, { opacity: 1, y: 0, duration: 0.35 });
+    }});
+    preview.classList.add('visible');
+
+    document.getElementById('btn-dob-next').disabled = false;
+    // Store for summary
+    window.__pitchIQ_dob = { day: selected.day, month: selected.month, year: selected.year, age, group };
+  }
+
+  document.getElementById('btn-dob-next').addEventListener('click', () => {
+    window.pitchIQTransition('screen-onboarding-position');
+  });
+  document.getElementById('btn-dob-back').addEventListener('click', () => {
+    window.pitchIQTransition('screen-onboarding-name');
+  });
+})();
+
+/* ── ONBOARDING: POSITION ─────────────────────────────────────────── */
+(function() {
+  let selected = null;
+  document.querySelectorAll('.position-card').forEach(card => {
+    card.addEventListener('click',  () => select(card));
+    card.addEventListener('keydown', e => { if(e.key===' '||e.key==='Enter') select(card); });
+  });
+
+  function select(card) {
+    document.querySelectorAll('.position-card').forEach(c => {
+      c.classList.remove('selected');
+      c.setAttribute('aria-checked','false');
+    });
+    card.classList.add('selected');
+    card.setAttribute('aria-checked','true');
+    selected = card.dataset.position;
+    document.getElementById('btn-pos-next').disabled = false;
+    window.__pitchIQ_position = selected;
+    if (navigator.vibrate) navigator.vibrate(8);
+
+    // Icon kick animation — target the SVG inside .pos-icon
+    const iconSvg = card.querySelector('.pos-icon svg') || card.querySelector('.pos-icon');
+    gsap.fromTo(iconSvg,
+      { scale: 1.35, rotate: -15 },
+      { scale: 1, rotate: 0, duration: 0.55, ease: 'elastic.out(1, 0.5)' }
+    );
+    // Keep selected state on icon
+    gsap.to(iconSvg, { y: -4, duration: 0 });
+  }
+
+  document.getElementById('btn-pos-next').addEventListener('click', () => {
+    if (!selected) return;
+    // Populate summary
+    const name = document.getElementById('player-name').value.trim();
+    const dob  = window.__pitchIQ_dob || {};
+    document.getElementById('summary-name').textContent      = name || 'Player';
+    document.getElementById('summary-name-val').textContent  = name || '—';
+    document.getElementById('summary-age-val').textContent   = dob.group || '—';
+    document.getElementById('summary-pos-val').textContent   = selected;
+    window.pitchIQTransition('screen-onboarding-summary');
+  });
+  document.getElementById('btn-pos-back').addEventListener('click', () => {
+    window.pitchIQTransition('screen-onboarding-dob');
+  });
+})();
+
+/* ── ONBOARDING: SUMMARY / BEGIN ──────────────────────────────────── */
+document.getElementById('btn-begin').addEventListener('click', () => {
+  const name = document.getElementById('player-name').value.trim();
+  // Greet on hub
+  const greet = document.getElementById('hub-greeting');
+  const h = new Date().getHours();
+  const period = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  if (greet) greet.textContent = `Good ${period}, ${name} ⚽`;
+
+  // Profile
+  const profName = document.getElementById('profile-name');
+  if (profName) profName.textContent = name;
+  const profPos  = document.getElementById('profile-position');
+  if (profPos && window.__pitchIQ_position) profPos.textContent = window.__pitchIQ_position;
+  const profAge  = document.getElementById('profile-age-group');
+  if (profAge && window.__pitchIQ_dob) profAge.textContent = window.__pitchIQ_dob.group;
+
+  // Hide onboarding bar
+  document.getElementById('onboarding-progress-bar-track').style.display = 'none';
+
+  window.pitchIQTransition('screen-hub');
+});
+document.getElementById('btn-summary-back').addEventListener('click', () => {
+  window.pitchIQTransition('screen-onboarding-position');
+});
+
+/* ── DRILL: btn-drill-next FALLBACK ───────────────────────────────
+   drills.js sets nextBtn.onclick dynamically per question.
+   This inline fallback handles the case where drills.js hasn't
+   loaded yet (e.g. offline) or between questions.              ── */
+(function() {
+  const nextBtn = document.getElementById('btn-drill-next');
+  if (!nextBtn) return;
+  nextBtn.addEventListener('click', () => {
+    // If drills.js has set its own onclick, that already fired.
+    // Fallback: if feedback is visible and no drills.js session,
+    // go back to hub gracefully.
+    const feedback = document.getElementById('drill-feedback');
+    if (feedback && !feedback.classList.contains('hidden')) {
+      if (!window.__drillsJSActive) {
+        window.pitchIQTransition('screen-hub');
+      }
+    }
+  });
+})();
+
+/* ── QUIZ RESULT: inline fallback entry (also called by drills.js) ── */
+window.__showQuizResult = function(correct, total, xpEarned) {
+  const scoreEl = document.getElementById('quiz-result-score');
+  const xpEl    = document.getElementById('quiz-result-xp');
+  const sumEl   = document.getElementById('quiz-result-summary');
+  const pct     = Math.round((correct / Math.max(1, total)) * 100);
+  if (scoreEl) scoreEl.textContent = `${correct}/${total}`;
+  if (xpEl)   xpEl.textContent    = `+${xpEarned || correct * 8} XP`;
+  if (sumEl)  sumEl.textContent   = pct === 100 ? 'Perfect score! Outstanding.' :
+                                    pct >= 70   ? `${pct}% — great work!` :
+                                                  `${pct}% — keep training.`;
+  window.pitchIQTransition('screen-quiz-result');
+  if (correct === total && window.launchConfetti) window.launchConfetti(50);
+};
+
+/* ── NAVIGATION ───────────────────────────────────────────────────── */
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.nav;
+    const map    = {
+      hub:      'screen-hub',
+      learn:    'screen-learn',
+      drills:   'screen-drills',
+      analysis: 'screen-analysis',
+      league:   'screen-league',
+      profile:  'screen-profile',
+    };
+    if (map[target]) window.pitchIQTransition(map[target]);
+  });
+});
+
+/* Hub card nav */
+function hubCardNav(cardId, screenId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  const handler = (e) => {
+    e.stopPropagation();
+    // Daily challenge → intro screen first; Today's Drill → straight into drills
+    if (cardId === 'card-daily-challenge') {
+      window.pitchIQTransition('screen-challenge');
+    } else if (cardId === 'card-todays-drill' && window.__drills) {
+      window.__drills.start(8, 'screen-drills');
+    } else {
+      window.pitchIQTransition(screenId);
+    }
+  };
+  card.addEventListener('click', handler);
+  card.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); handler(e); } });
+}
+hubCardNav('card-learn',           'screen-learn');
+hubCardNav('card-video',           'screen-video');
+hubCardNav('card-daily-challenge', 'screen-challenge');
+hubCardNav('card-todays-drill',    'screen-drills');
+hubCardNav('card-analysis',        'screen-analysis');
+hubCardNav('card-league',          'screen-league');
+
+/* Back buttons */
+function backNav(btnId, screenId) {
+  const btn = document.getElementById(btnId);
+  if (btn) btn.addEventListener('click', () => window.pitchIQTransition(screenId));
+}
+backNav('btn-video-back',     'screen-hub');
+backNav('btn-learn-back',     'screen-hub');
+backNav('btn-drills-back',    'screen-hub');
+backNav('btn-analysis-back',  'screen-hub');
+backNav('btn-league-back',    'screen-hub');
+backNav('btn-profile-back',   'screen-hub');
+backNav('btn-challenge-back', 'screen-hub');
+backNav('btn-settings-back',  'screen-hub');
+
+/* Daily challenge start button */
+const startChallengeBtn = document.getElementById('btn-start-challenge');
+if (startChallengeBtn) {
+  startChallengeBtn.addEventListener('click', () => {
+    if (window.__drills) {
+      window.__drills.start(10, 'screen-drills');
+    } else {
+      window.pitchIQTransition('screen-drills');
+    }
+  });
+}
+backNav('btn-pro-close',      'screen-hub');
+backNav('btn-result-home',    'screen-hub');
+
+/* Settings entry point from profile */
+const openSettingsBtn = document.getElementById('btn-open-settings');
+if (openSettingsBtn) openSettingsBtn.addEventListener('click', () => window.pitchIQTransition('screen-settings'));
+
+/* Quiz retry */
+const retryBtn = document.getElementById('btn-result-retry');
+if (retryBtn) retryBtn.addEventListener('click', () => window.pitchIQTransition('screen-drills'));
+
+/* Notifications toggle */
+const notifBtn = document.getElementById('toggle-notifications');
+if (notifBtn) {
+  notifBtn.addEventListener('click', () => {
+    const on = notifBtn.textContent.trim() === 'On';
+    notifBtn.textContent = on ? 'Off' : 'On';
+    if (!on && 'Notification' in window) {
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') showToast('Notifications enabled');
+        else { notifBtn.textContent = 'Off'; showToast('Permission denied'); }
+      });
+    }
+  });
+}
+
+document.getElementById('btn-pro').addEventListener('click',  () => window.pitchIQTransition('screen-pro'));
+document.getElementById('btn-pro-upgrade').addEventListener('click', () => {
+  /* hook into purchase flow */
+  showToast('🚀 Launching upgrade…');
+});
+
+/* ── TOAST ────────────────────────────────────────────────────────── */
+function showToast(msg, duration = 2600) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+  gsap.fromTo(toast,
+    { opacity: 0, y: 20, scale: 0.9 },
+    { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: 'power2.out' }
+  );
+  setTimeout(() => {
+    gsap.to(toast, { opacity: 0, y: -12, duration: 0.3, onComplete: () => toast.remove() });
+  }, duration);
+}
+window.showToast = showToast;
+
+/* ── CONFETTI (luxury slow particles) ────────────────────────────── */
+function launchConfetti(count = 40) {
+  const colors = ['#f5c76b','#e02aff','#6b2fd6','#00d4ff','#fff'];
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.style.cssText = `
+      position:fixed;
+      left:${30 + Math.random()*40}vw;
+      top:${40 + Math.random()*20}vh;
+      width:${4 + Math.random()*6}px;
+      height:${4 + Math.random()*6}px;
+      border-radius:${Math.random() > 0.5 ? '50%' : '2px'};
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      pointer-events:none;
+      z-index:9999;
+    `;
+    document.body.appendChild(el);
+    gsap.to(el, {
+      x: (Math.random() - 0.5) * 300,
+      y: -100 - Math.random() * 400,
+      opacity: 0,
+      rotation: Math.random() * 720,
+      duration: 1.5 + Math.random() * 1.5,
+      ease: 'power1.out',
+      delay: Math.random() * 0.4,
+      onComplete: () => el.remove(),
+    });
+  }
+}
+window.launchConfetti = launchConfetti;
+
+/* ── LOADING SCREEN ANIMATE OUT ───────────────────────────────────── */
+(function() {
+  const bar = document.getElementById('loading-bar');
+  gsap.to(bar, { width: '100%', duration: 1.4, ease: 'power2.inOut',
+    onComplete: () => {
+      setTimeout(() => {
+        window.pitchIQTransition('screen-onboarding-name');
+      }, 300);
+    }
+  });
+})();
+
+/* ── LOADING ICON IDLE PULSE ──────────────────────────────────────── */
+gsap.to('#pitchiq-logo-splash', {
+  y: -10, duration: 2.8,
+  ease: 'sine.inOut', yoyo: true, repeat: -1,
+});
+
+/* ── LOGO SEAM SHIMMER (panel lines breathe iridescently) ────────── */
+function initLogoAnimations() {
+  // Staggered opacity shimmer across every panel seam
+  const seams = document.querySelectorAll('.logo-seam');
+  if (seams.length) {
+    gsap.fromTo(seams,
+      { opacity: 0.45 },
+      {
+        opacity: 0.95,
+        duration: 2.2,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: -1,
+        stagger: { each: 0.14, from: 'random' },
+      }
+    );
+  }
+
+  // Brand hex seam pulses brighter on its own cycle
+  const brandHex = document.querySelectorAll('.logo-brand-hex');
+  if (brandHex.length) {
+    gsap.fromTo(brandHex,
+      { opacity: 0.7 },
+      { opacity: 1.0, duration: 3.5, ease: 'sine.inOut', yoyo: true, repeat: -1 }
+    );
+  }
+
+  // Rim overlay halo slow pulse
+  const halos = document.querySelectorAll('.logo-halo');
+  if (halos.length) {
+    gsap.fromTo(halos,
+      { opacity: 0.06 },
+      { opacity: 0.22, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1,
+        stagger: { each: 0.8, from: 'start' } }
+    );
+  }
+
+  // Rim overlay breathe
+  const rims = document.querySelectorAll('.logo-rim-overlay');
+  if (rims.length) {
+    gsap.fromTo(rims,
+      { opacity: 0.8 },
+      { opacity: 1.0, duration: 3.8, ease: 'sine.inOut', yoyo: true, repeat: -1 }
+    );
+  }
+
+  // Wordmark chromatic shimmer via background-position
+  const wordmarks = document.querySelectorAll('.logo-wordmark');
+  wordmarks.forEach(el => {
+    gsap.fromTo(el,
+      { filter: 'drop-shadow(0 0 6px rgba(224,42,255,0.4))' },
+      { filter: 'drop-shadow(0 0 14px rgba(245,199,107,0.6))',
+        duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1 }
+    );
+  });
+}
+
+// Run logo animations (deferred so DOM is fully ready)
+setTimeout(initLogoAnimations, 400);
+
+/* ── NAVBAR BALL MARK HOVER ─────────────────────────────────────── */
+const navBall = document.getElementById('nav-ball-mark');
+if (navBall) {
+  navBall.addEventListener('mouseenter', () => {
+    gsap.to(navBall, {
+      rotate: -8, scale: 1.12, duration: 0.35, ease: 'power2.out',
+      filter: 'drop-shadow(0 0 16px rgba(224,42,255,0.7)) drop-shadow(0 0 32px rgba(107,47,214,0.5))',
+    });
+  });
+  navBall.addEventListener('mouseleave', () => {
+    gsap.to(navBall, {
+      rotate: 0, scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.5)',
+      filter: 'drop-shadow(0 0 8px rgba(107,47,214,0.5))',
+    });
+  });
+}
+
+/* ── SPLASH ENTRANCE SEQUENCE ────────────────────────────────────── */
+(function() {
+  const logo = document.getElementById('pitchiq-logo-splash');
+  const word = document.getElementById('splash-wordmark');
+  if (logo) {
+    gsap.fromTo(logo,
+      { scale: 0.7, opacity: 0, rotate: -12 },
+      { scale: 1, opacity: 1, rotate: 0, duration: 1.1, ease: 'expo.out', delay: 0.1 }
+    );
+  }
+  if (word) {
+    gsap.fromTo(word,
+      { y: 20, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out', delay: 0.55 }
+    );
+  }
+})();
+/* ── HUB CARD HOVER ANIMATIONS ────────────────────────────────────── */
+document.querySelectorAll('.hub-card').forEach(card => {
+  const iconSvg = card.querySelector('.card-icon svg');
+  const chevron = card.querySelector('.card-chevron');
+
+  card.addEventListener('mouseenter', () => {
+    if (iconSvg) gsap.to(iconSvg, { y: -5, scale: 1.14, duration: 0.28, ease: 'power2.out' });
+    if (chevron) gsap.to(chevron, { opacity: 0.85, x: 3, duration: 0.22, ease: 'power2.out' });
+  });
+  card.addEventListener('mouseleave', () => {
+    if (iconSvg) gsap.to(iconSvg, { y: 0, scale: 1, duration: 0.32, ease: 'power2.inOut' });
+    if (chevron) gsap.to(chevron, { opacity: 0.3, x: 0, duration: 0.22, ease: 'power2.inOut' });
+  });
+  card.addEventListener('touchstart', () => {
+    if (iconSvg) gsap.to(iconSvg, { scale: 1.1, duration: 0.15 });
+  }, { passive: true });
+  card.addEventListener('touchend', () => {
+    if (iconSvg) gsap.to(iconSvg, { scale: 1, duration: 0.25 });
+  }, { passive: true });
+});
+
+/* ── BACK / GHOST BUTTON CHEVRON HOVER ───────────────────────────── */
+document.querySelectorAll('.btn-ghost').forEach(btn => {
+  const svg = btn.querySelector('svg');
+  if (!svg) return;
+  const isBack = /back|pos-back|dob-back|summary-back/i.test(btn.id || '');
+  btn.addEventListener('mouseenter', () => {
+    gsap.to(svg, { x: isBack ? -3 : 3, scale: 1.1, duration: 0.18, ease: 'power2.out' });
+  });
+  btn.addEventListener('mouseleave', () => {
+    gsap.to(svg, { x: 0, scale: 1, duration: 0.22, ease: 'power2.inOut' });
+  });
+});
+
+/* ── PRIMARY BUTTON ICON NUDGE ───────────────────────────────────── */
+document.querySelectorAll('.btn-primary').forEach(btn => {
+  const svg = btn.querySelector('svg');
+  if (!svg) return;
+  btn.addEventListener('mouseenter', () => {
+    gsap.to(svg, { x: 3, scale: 1.12, duration: 0.18, ease: 'power2.out' });
+  });
+  btn.addEventListener('mouseleave', () => {
+    gsap.to(svg, { x: 0, scale: 1, duration: 0.3, ease: 'elastic.out(1,0.6)' });
+  });
+});
+
+/* ── POSITION CARD ICON LIFT ─────────────────────────────────────── */
+document.querySelectorAll('.position-card').forEach(card => {
+  const svg = card.querySelector('.pos-icon svg');
+  if (!svg) return;
+  card.addEventListener('mouseenter', () => {
+    if (!card.classList.contains('selected'))
+      gsap.to(svg, { y: -4, rotate: -8, scale: 1.15, duration: 0.28, ease: 'power2.out' });
+  });
+  card.addEventListener('mouseleave', () => {
+    if (!card.classList.contains('selected'))
+      gsap.to(svg, { y: 0, rotate: 0, scale: 1, duration: 0.35, ease: 'elastic.out(1,0.5)' });
+  });
+});
+
+/* ── STAT CARD ICON PULSE ────────────────────────────────────────── */
+document.querySelectorAll('.stat-card').forEach(card => {
+  const svg = card.querySelector('svg');
+  if (!svg) return;
+  card.addEventListener('mouseenter', () => {
+    gsap.to(svg, { scale: 1.18, duration: 0.22, ease: 'power2.out' });
+  });
+  card.addEventListener('mouseleave', () => {
+    gsap.to(svg, { scale: 1, duration: 0.3, ease: 'elastic.out(1,0.5)' });
+  });
+});
+
+/* ── NAV ICON HOVER ──────────────────────────────────────────────── */
+document.querySelectorAll('.nav-item').forEach(btn => {
+  const svg = btn.querySelector('svg');
+  if (!svg) return;
+  btn.addEventListener('mouseenter', () => {
+    if (!btn.classList.contains('active'))
+      gsap.to(svg, { scale: 1.15, y: -2, duration: 0.2, ease: 'power2.out' });
+  });
+  btn.addEventListener('mouseleave', () => {
+    if (!btn.classList.contains('active'))
+      gsap.to(svg, { scale: 1, y: 0, duration: 0.25, ease: 'power2.inOut' });
+  });
+});
+
+/* ── ANSWER CARD RESULT FLASH ────────────────────────────────────── */
+window.markAnswerCard = function(el, isCorrect) {
+  el.classList.add(isCorrect ? 'correct' : 'wrong');
+  if (isCorrect) {
+    gsap.fromTo(el,
+      { boxShadow: '0 0 0px rgba(245,199,107,0)' },
+      { boxShadow: '0 0 40px rgba(245,199,107,0.45)', duration: 0.35,
+        yoyo: true, repeat: 1, ease: 'power2.out' }
+    );
+    launchConfetti(28);
+  } else {
+    gsap.to(el, { x: -6, duration: 0.07, yoyo: true, repeat: 5, ease: 'power1.inOut',
+      onComplete: () => gsap.set(el, { x: 0 }) });
+  }
+};
+
+/* ── STAT CARD COUNTERS (called by core.js on data update) ────────── */
+function animateCounter(el, end, suffix = '') {
+  if (!el) return;
+  const obj = { val: 0 };
+  gsap.to(obj, {
+    val: end,
+    duration: 1.2,
+    ease: 'power2.out',
+    onUpdate: () => { el.textContent = Math.round(obj.val) + suffix; },
+  });
+}
+window.animateCounter = animateCounter;
+
+/* ── ANALYSIS BARS (animated on screen show) ──────────────────────── */
+function animateAnalysisBars(data) {
+  const d = data || { tactical: 0, technical: 0, decision: 0, physical: 0 };
+  [
+    ['tactical',  'analysis-tactical-bar',  'analysis-tactical-pct'],
+    ['technical', 'analysis-technical-bar', 'analysis-technical-pct'],
+    ['decision',  'analysis-decision-bar',  'analysis-decision-pct'],
+    ['physical',  'analysis-physical-bar',  'analysis-physical-pct'],
+  ].forEach(([key, barId, pctId], i) => {
+    const bar = document.getElementById(barId);
+    const pct = document.getElementById(pctId);
+    const val = Math.min(100, Math.max(0, d[key] || 0));
+    if (bar) gsap.to(bar, { width: val + '%', duration: 1.1, ease: 'power2.out', delay: i * 0.08 });
+    if (pct) {
+      const obj = { v: 0 };
+      gsap.to(obj, {
+        v: val, duration: 1.1, ease: 'power2.out', delay: i * 0.08,
+        onUpdate: () => { pct.textContent = Math.round(obj.v) + '%'; },
+      });
+    }
+  });
+}
+window.animateAnalysisBars = animateAnalysisBars;
+
+/* ── HEART LOSS ANIMATION ─────────────────────────────────────────── */
+function loseHeart() {
+  const hearts = document.querySelectorAll('#hub-hearts .heart:not(.lost)');
+  if (hearts.length === 0) return;
+  const last = hearts[hearts.length - 1];
+  gsap.to(last, { scale: 0, opacity: 0.2, duration: 0.4, ease: 'power2.in', onComplete: () => {
+    last.classList.add('lost');
+    // Swap to empty heart SVG
+    last.innerHTML = `<svg class="icon" width="18" height="18" viewBox="0 0 24 24" stroke-width="1.6"
+      style="stroke:rgba(255,255,255,0.15);">
+      <path d="M12 21.5C12 21.5 3 15.2 3 8.7A4.7 4.7 0 0112 6.2a4.7 4.7 0 019 2.5C21 15.2 12 21.5 12 21.5z"/>
+    </svg>`;
+    gsap.to(last, { scale: 1, opacity: 0.4, duration: 0.3 });
+  }});
+}
+window.loseHeart = loseHeart;
+
+/* ── XP UPDATE ANIMATION ──────────────────────────────────────────── */
+function updateXP(newXP, maxXP, level) {
+  const display = document.getElementById('hub-xp-display');
+  const bar     = document.getElementById('hub-xp-bar');
+  const lvl     = document.getElementById('hub-level-val');
+  const lvlBadge= document.getElementById('hub-level-num');
+  const nextXP  = document.getElementById('hub-xp-next');
+
+  if (display) animateCounter(display, newXP);
+  if (bar) gsap.to(bar, { width: Math.min(100, (newXP / maxXP) * 100) + '%', duration: 1.0, ease: 'power2.out' });
+  if (lvl) lvl.textContent = level;
+  if (lvlBadge) lvlBadge.textContent = level;
+  if (nextXP) nextXP.textContent = maxXP - newXP;
+}
+window.updateXP = updateXP;
+
+/* ── DRILL ANSWER SELECTION ───────────────────────────────────────── */
+document.querySelectorAll('.answer-card').forEach(card => {
+  card.addEventListener('click', () => {
+    // Visual feedback — actual logic in drills.js
+    gsap.to(card, { scale: 0.97, duration: 0.1, yoyo: true, repeat: 1 });
+  });
+});
+
+/* ── TOGGLE SETTINGS ──────────────────────────────────────────────── */
+['toggle-sound', 'settings-toggle-sound'].forEach(id => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const on = btn.textContent.trim() === 'On';
+    btn.textContent = on ? 'Off' : 'On';
+    if (on) audioManager.mute(); else audioManager.unmute();
+  });
+});
+
+/* ── RESET CONFIRM ────────────────────────────────────────────────── */
+const resetBtn = document.getElementById('btn-reset');
+if (resetBtn) {
+  resetBtn.addEventListener('click', () => {
+    showToast('Hold to confirm reset…');
+    // Full reset handled by core.js
+  });
+}
+
+/* ── MOUSE PARALLAX (subtle, desktop only) ────────────────────────── */
+if (window.matchMedia('(pointer:fine)').matches) {
+  // quickTo creates pre-compiled tweens — far cheaper than gsap.to() every frame
+  const blob1x = gsap.quickTo('.aurora-blob-1', 'x', { duration: 2.5, ease: 'power1.out' });
+  const blob1y = gsap.quickTo('.aurora-blob-1', 'y', { duration: 2.5, ease: 'power1.out' });
+  const blob2x = gsap.quickTo('.aurora-blob-2', 'x', { duration: 3.0, ease: 'power1.out' });
+  const blob2y = gsap.quickTo('.aurora-blob-2', 'y', { duration: 3.0, ease: 'power1.out' });
+  const blob3x = gsap.quickTo('.aurora-blob-3', 'x', { duration: 3.5, ease: 'power1.out' });
+  const blob3y = gsap.quickTo('.aurora-blob-3', 'y', { duration: 3.5, ease: 'power1.out' });
+
+  let lastMove = 0;
+  document.addEventListener('mousemove', e => {
+    const now = Date.now();
+    if (now - lastMove < 40) return; // throttle to ~25fps max
+    lastMove = now;
+    const mx = (e.clientX / window.innerWidth  - 0.5) * 2;
+    const my = (e.clientY / window.innerHeight - 0.5) * 2;
+    blob1x(mx * 18);  blob1y(my * 14);
+    blob2x(mx * -14); blob2y(my * -18);
+    blob3x(mx * 9);   blob3y(my * 11);
+  }, { passive: true });
+}
+
+/* ── INITIAL NAV HIDE (onboarding) ────────────────────────────────── */
+document.getElementById('main-nav').style.display = 'none';
+
+/* ── PRICING PLAN TOGGLE ──────────────────────────────────────────── */
+(function() {
+  const monthly = document.getElementById('plan-monthly');
+  const annual  = document.getElementById('plan-annual');
+  const upgBtn  = document.getElementById('btn-pro-upgrade');
+  if (!monthly || !annual) return;
+
+  let selected = 'annual';
+
+  function selectPlan(plan) {
+    selected = plan;
+    // Reset both
+    [monthly, annual].forEach(el => {
+      el.style.background = '';
+      el.style.border = '';
+      el.style.boxShadow = '';
+      el.setAttribute('aria-checked', 'false');
+    });
+    const active = plan === 'monthly' ? monthly : annual;
+    active.style.background = 'linear-gradient(135deg,rgba(107,47,214,0.35),rgba(224,42,255,0.2))';
+    active.style.border = '1.5px solid rgba(224,42,255,0.5)';
+    active.style.boxShadow = '0 0 32px rgba(107,47,214,0.3)';
+    active.setAttribute('aria-checked', 'true');
+    if (upgBtn) {
+      upgBtn.textContent = plan === 'monthly'
+        ? 'Start Free 7-Day Trial — £4.99/mo'
+        : 'Start Free 7-Day Trial — £35.88/yr';
+    }
+  }
+
+  monthly.addEventListener('click',  () => selectPlan('monthly'));
+  annual.addEventListener('click',   () => selectPlan('annual'));
+  monthly.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') selectPlan('monthly'); });
+  annual.addEventListener('keydown',  e => { if (e.key === 'Enter' || e.key === ' ') selectPlan('annual'); });
+})();
+
+/* ── VIDEO UPLOAD WIRING ──────────────────────────────────────────── */
+(function() {
+  const zone     = document.getElementById('video-upload-zone');
+  const fileBtn  = document.getElementById('btn-video-upload');
+  const fileInput= document.getElementById('video-file-input');
+  const list     = document.getElementById('video-analyses-list');
+
+  if (!fileBtn || !fileInput) return;
+
+  fileBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+    if (file.size > 500 * 1024 * 1024) {
+      showToast('File too large — max 500MB');
+      return;
+    }
+    // Simulate analysis in progress
+    if (list) {
+      list.innerHTML = `
+        <div class="glass rounded-xl p-4 flex gap-3 items-center">
+          <div style="width:42px;height:42px;border-radius:10px;background:rgba(107,47,214,0.2);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="1.5" style="stroke:var(--c-magenta);">
+              <rect x="2" y="3" width="20" height="14" rx="2.5"/>
+              <path d="M10 8l5 3-5 3V8z" fill="var(--c-magenta)" stroke="none" opacity="0.8"/>
+            </svg>
+          </div>
+          <div style="flex:1;">
+            <div class="font-display font-bold text-white text-sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;">${file.name}</div>
+            <div class="text-white/40 font-body" style="font-size:0.7rem;">${sizeMB}MB · Analysing…</div>
+          </div>
+          <div id="analysis-spinner" style="width:20px;height:20px;border:2px solid rgba(224,42,255,0.3);border-top-color:#e02aff;border-radius:50%;animation:spin 0.8s linear infinite;flex-shrink:0;"></div>
+        </div>
+      `;
+      if (!document.getElementById('spin-style')) {
+        const s = document.createElement('style');
+        s.id = 'spin-style';
+        s.textContent = '@keyframes spin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(s);
+      }
+      showToast('Video uploaded — AI analysis in progress…');
+      // Simulate completion after 4s
+      setTimeout(() => {
+        const spinner = document.getElementById('analysis-spinner');
+        if (spinner) {
+          spinner.style.animation = 'none';
+          spinner.style.border = 'none';
+          spinner.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--c-cyan)" stroke-width="2"><polyline points="5,12 10,17 19,8"/></svg>';
+        }
+        const sub = list.querySelector('.text-white\\/40');
+        if (sub) sub.textContent = `${sizeMB}MB · Analysis complete`;
+        showToast('Analysis complete — tap to view report');
+      }, 4000);
+    }
+    fileInput.value = '';
+  });
+
+  // Drag-and-drop
+  if (zone) {
+    zone.addEventListener('dragover', e => {
+      e.preventDefault();
+      zone.style.borderColor = 'rgba(224,42,255,0.6)';
+    });
+    zone.addEventListener('dragleave', () => {
+      zone.style.borderColor = '';
+    });
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.style.borderColor = '';
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('video/')) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new Event('change'));
+      }
+    });
+  }
+})();
+
+/* ── PWA SERVICE WORKER ───────────────────────────────────────────── */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+/* ── EXPORT HOOKS FOR MODULAR JS ──────────────────────────────────── */
+// These are expected by app-main.js / hub.js / core.js
+window.pitchIQ = {
+  showScreen:        window.__pitchIQShowScreen,
+  showToast,
+  launchConfetti,
+  loseHeart,
+  updateXP,
+  animateCounter,
+  animateAnalysisBars,
+  transition:        pitchIQTransition,
+};
+</script>
+
+<!-- ── MODULAR JS (load after DOM) ──────────────────────────────────── -->
+<script src="js/core.js"          type="module" defer></script>
+<script src="js/data-questions.js" type="module" defer></script>
+<script src="js/data-drills.js"    type="module" defer></script>
+<script src="js/data-lessons.js"   type="module" defer></script>
+<script src="js/drills.js"         type="module" defer></script>
+<script src="js/learn.js"          type="module" defer></script>
+<script src="js/hub.js"            type="module" defer></script>
+<script src="js/app-main.js"       type="module" defer></script>
+
+</body>
+</html>

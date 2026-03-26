@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+  width="96" height="96" viewBox="0 0 96 96">
+<defs>
+  <radialGradient id="bg96" cx="40%" cy="36%" r="60%">
+    <stop offset="0%" stop-color="#1e2d4a"/>
+    <stop offset="50%" stop-color="#0e1828"/>
+    <stop offset="100%" stop-color="#05080f"/>
+  </radialGradient>
+  <radialGradient id="rim96" cx="50%" cy="50%" r="50%">
+    <stop offset="72%" stop-color="transparent" stop-opacity="0"/>
+    <stop offset="86%" stop-color="#6b2fd6" stop-opacity="0.6"/>
+    <stop offset="92%" stop-color="#e02aff" stop-opacity="0.75"/>
+    <stop offset="97%" stop-color="#f5c76b" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="sh96" cx="30%" cy="26%" r="40%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+    <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="li96" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#6b2fd6"/>
+    <stop offset="40%" stop-color="#e02aff"/>
+    <stop offset="75%" stop-color="#00d4ff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <linearGradient id="tx96" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#c4b5fd"/>
+    <stop offset="50%" stop-color="#e02aff"/>
+    <stop offset="100%" stop-color="#f5c76b"/>
+  </linearGradient>
+  <filter id="glow96" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="b"/>
+    <feComposite in="b" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <filter id="tglow96" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="b"/>
+    <feColorMatrix in="b" type="matrix"
+      values="1 0 0.5 0 0  0 0 0.8 0 0  0.5 0 1 0 0  0 0 0 2 -0.5" result="c"/>
+    <feComposite in="c" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <clipPath id="cl96"><circle cx="48.0" cy="48.0" r="44.160000000000004"/></clipPath>
+</defs>
+
+<!-- Background fill -->
+<rect width="96" height="96" fill="#05080f"/>
+
+<!-- Ball sphere -->
+<circle cx="48.0" cy="48.0" r="44.160000000000004" fill="url(#bg96)"/>
+
+<!-- Panel seams clipped to sphere -->
+<g clip-path="url(#cl96)" fill="none" stroke="url(#li96)" stroke-width="0.7" opacity="0.82" filter="url(#glow96)">
+  <path d="M 48.0 8.16 L 58.156800000000004 15.763199999999998 L 70.9632 25.919999999999998 L 48.0 21.062399999999997 L 25.036799999999996 25.919999999999998 L 37.843199999999996 15.763199999999998 Z"/>
+  <path d="M 58.156800000000004 15.763199999999998 L 66.1056 10.9056 L 82.0032 28.569599999999998 L 80.2368 42.2592 L 70.9632 25.919999999999998"/>
+  <path d="M 37.843199999999996 15.763199999999998 L 29.8944 10.9056 L 13.996799999999993 28.569599999999998 L 15.763199999999998 42.2592 L 25.036799999999996 25.919999999999998"/>
+  <path d="M 82.0032 28.569599999999998 L 86.86080000000001 53.2992 L 80.2368 72.28800000000001 L 48.0 76.70400000000001"/>
+  <path d="M 13.996799999999993 28.569599999999998 L 9.139199999999995 53.2992 L 15.763199999999998 72.28800000000001 L 48.0 76.70400000000001"/>
+  <polygon points="48.0,28.569599999999998 63.8976,36.0768 66.1056,55.0656 59.04,72.28800000000001 29.8944,55.0656 32.1024,36.0768" stroke-width="0.9"/>
+</g>
+
+<!-- Rim gradient -->
+<circle cx="48.0" cy="48.0" r="44.160000000000004" fill="url(#rim96)"/>
+<!-- Sheen -->
+<circle cx="48.0" cy="48.0" r="44.160000000000004" fill="url(#sh96)"/>
+<!-- Edge ring -->
+<circle cx="48.0" cy="48.0" r="44.160000000000004" fill="none" stroke="url(#li96)" stroke-width="0.7" opacity="0.45"/>
+
+<!-- IQ wordmark (only for icons >= 96px) -->
+
+  <ellipse cx="48.0" cy="44.16" rx="24.96" ry="9.600000000000001" fill="#6b2fd6" opacity="0.2"/>
+  <text x="48.0" y="52.18"
+    text-anchor="middle"
+    font-family="'Helvetica Neue','Arial Black',Arial,sans-serif"
+    font-size="11" font-weight="900" letter-spacing="-0.5"
+    fill="url(#tx96)" filter="url(#tglow96)">PitchIQ</text>
+  <text x="48.0" y="61.18"
+    text-anchor="middle"
+    font-family="'Helvetica Neue',Arial,sans-serif"
+    font-size="6" font-weight="700" letter-spacing="1"
+    fill="#c4b5fd" opacity="0.65">FOOTBALL INTELLIGENCE</text>
+
+<!-- Highlight arc -->
+<path d="M 19.295999999999996 21.503999999999998 A 44.160000000000004 44.160000000000004 0 0 1 67.872 11.788800000000002"
+  fill="none" stroke="white" stroke-width="0.5" opacity="0.14" stroke-linecap="round"/>
+</svg>
